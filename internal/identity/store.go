@@ -1,0 +1,146 @@
+// Package identity manages KnowFlow users in memory.
+package identity
+
+import (
+	"errors"
+	"sort"
+	"strings"
+)
+
+var (
+	ErrInvalidUsername = errors.New("username cannot be blank")
+	ErrUsernameTaken   = errors.New("username is already taken")
+	ErrUserNotFound    = errors.New("user not found")
+)
+
+type User struct {
+	ID       uint64
+	Username string
+}
+
+// Store is for sequential use. Construct it with NewStore.
+type Store struct {
+	nextID       uint64
+	byID         map[uint64]User
+	idByUsername map[string]uint64
+}
+
+func NewStore() *Store {
+	return &Store{
+		nextID:       1,
+		byID:         make(map[uint64]User),
+		idByUsername: make(map[string]uint64),
+	}
+}
+
+func (s *Store) Create(name string) (User, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return User{}, ErrInvalidUsername
+	}
+	if _, exists := s.idByUsername[name]; exists {
+		return User{}, ErrUsernameTaken
+	}
+
+	u := User{ID: s.nextID, Username: name}
+	s.nextID++
+	s.byID[u.ID] = u
+	s.idByUsername[name] = u.ID
+	return u, nil
+}
+
+func (s *Store) GetByID(id uint64) (User, error) {
+	u, ok := s.byID[id]
+	if !ok {
+		return User{}, ErrUserNotFound
+	}
+	return u, nil
+}
+
+func (s *Store) GetByUsername(name string) (User, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return User{}, ErrInvalidUsername
+	}
+	id, ok := s.idByUsername[name]
+	if !ok {
+		return User{}, ErrUserNotFound
+	}
+	return s.GetByID(id)
+}
+
+// 把id位置的用户重命名为name。返回新的用户记录。
+func (s *Store) Rename(id uint64, name string) (User, error) {
+	// TODO 1: 先做所有检查，再同步更新用户名索引和用户记录。
+	// 1. 检查 id 是否存在。
+	u, err := s.GetByID(id) //这里u只是一个user的副本，修改u不会影响s.byID[id]，所以需要在后面重新赋值
+
+	if err != nil {
+		return User{}, err
+	}
+	// 2. 检查 name 是否有效（非空、非重复）。
+	name = strings.TrimSpace(name)
+	// 2.1 name 不能为空
+	if name == "" {
+		return User{}, ErrInvalidUsername
+	}
+	// 2.2 name 不能重复
+	if u.Username == name {
+		return u, nil
+	}
+	// 2.3 新的name 不能已经存在于其他用户
+	if _, exists := s.idByUsername[name]; exists {
+		return User{}, ErrUsernameTaken
+	}
+	// 3. 删除旧用户名索引
+	delete(s.idByUsername, u.Username)
+
+	// 4. 更新用户记录
+	u.Username = name
+	s.byID[id] = u
+
+	// 5. 添加新用户名索引
+	s.idByUsername[name] = id
+
+	return u, nil
+}
+
+func (s *Store) Delete(id uint64) error {
+	// TODO 2: 从 ID 找到旧用户名，再删除两边的记录。保留 nextID。
+	// 查询用户
+	u, err := s.GetByID(id)
+	if err != nil {
+		return err
+	}
+	// 判断用户是否存在
+	if _, exists := s.byID[id]; !exists {
+		return ErrUserNotFound
+	}
+	// 删除byID中的用户记录
+	delete(s.byID, id)
+	// 删除idByUsername中的用户记录
+	delete(s.idByUsername, u.Username)
+
+	return nil
+}
+
+func (s *Store) List() []User {
+	// TODO 3: 创建结果切片，收集所有用户，按 ID 从小到大排序。
+	// 1. 创建 Slice，并预分配容量
+	users := make([]User, 0, len(s.byID))
+
+	// 2. 遍历 Map
+	// 3. 将用户放入 Slice
+	for _, user := range s.byID {
+		users = append(users, user)
+	}
+
+	// 4. 按照 ID 升序排序
+	sort.Slice(users, func(i, j int) bool {
+		return users[i].ID < users[j].ID
+	})
+
+	// 5. 返回用户列表
+
+	return users
+}
