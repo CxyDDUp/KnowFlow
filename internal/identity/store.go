@@ -112,10 +112,10 @@ func (s *Store) Delete(id uint64) error {
 	if err != nil {
 		return err
 	}
-	// 判断用户是否存在
-	if _, exists := s.byID[id]; !exists {
-		return ErrUserNotFound
-	}
+	// 判断用户是否存在（因为getByID已经检查过）
+	//if _, exists := s.byID[id]; !exists {
+	//	return ErrUserNotFound
+	//}
 	// 删除byID中的用户记录
 	delete(s.byID, id)
 	// 删除idByUsername中的用户记录

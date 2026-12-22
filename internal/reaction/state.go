@@ -33,14 +33,19 @@ func Apply(current, incoming State) (State, int, error) {
 	}
 
 	// 5. 处理从未点赞到已点赞的情况
-	if incoming.Version > current.Version && incoming.Liked && !current.Liked {
+	// if incoming.Version > current.Version && incoming.Liked && !current.Liked {
+	// 	return incoming, 1, nil
+	// }
+	if incoming.Liked == current.Liked {
+		return incoming, 0, nil
+	}
+	// 6. 处理从已点赞到未点赞的情况
+	// if incoming.Version > current.Version && !incoming.Liked && current.Liked {
+	// 	return incoming, -1, nil
+	// }
+	if incoming.Liked {
 		return incoming, 1, nil
 	}
 
-	// 6. 处理从已点赞到未点赞的情况
-	if incoming.Version > current.Version && !incoming.Liked && current.Liked {
-		return incoming, -1, nil
-	}
-
-	return current, 0, nil
+	return incoming, -1, nil
 }
