@@ -213,56 +213,37 @@ func TestConcurrentReadRenameDelete(t *testing.T) {
 }
 
 func TestConcurrentRenameSameName(t *testing.T) {
-
-	// 1. 初始化 Store
 	store := NewStore()
-	// 2. 创建 alice 和 bob
-	alice := mustCreate(t, store, "alice")
-	bob := mustCreate(t, store, "bob")
-
-	// 3. 并发执行两个 Rename
-	errs := make([]error, 2)
+	before := [2]User{mustCreate(t, store, "alice"), mustCreate(t, store, "bob")}
+	var got [2]User
+	var errs [2]error
 	startTogether(2, func(i int) {
-		if i == 0 {
-			_, errs[i] = store.Rename(alice.ID, "eve")
-		} else {
-			_, errs[i] = store.Rename(bob.ID, "eve")
-		}
+		got[i], errs[i] = store.Rename(before[i].ID, "eve")
 	})
 
-	// 4. 收集执行结果
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("task %d: %v", i, err)
-		}
+	// 两种顺序都合法。只有同名冲突才是预期中的失败。
+	var winner int
+	switch {
+	case errs[0] == nil && errors.Is(errs[1], ErrUsernameTaken):
+		winner = 0
+	case errs[1] == nil && errors.Is(errs[0], ErrUsernameTaken):
+		winner = 1
+	default:
+		t.Fatalf("want one success and one ErrUsernameTaken, got %v", errs)
 	}
 
-	// 5. 判断成功与失败数量
-	successCount := 0
-	for _, err := range errs {
-		if err == nil {
-			successCount++
-		}
+	loser := 1 - winner
+	want := User{ID: before[winner].ID, Username: "eve"}
+	if got[winner] != want {
+		t.Fatalf("winner returned %+v, want %+v", got[winner], want)
 	}
-
-	if successCount != 1 {
-		t.Fatalf("expected one successful rename, got %d", successCount)
+	checkUser(t, store, want)
+	checkUser(t, store, before[loser])
+	if _, err := store.GetByUsername(before[winner].Username); !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("winner's old name %q still resolves: %v", before[winner].Username, err)
 	}
-
-	// 6. 检查最终用户数据和用户名索引
-	users := store.List()
-	if len(users) != 2 {
-		t.Fatalf("expected 2 users after rename, got %d", len(users))
+	if users := store.List(); len(users) != 2 {
+		t.Fatalf("want two users, got %+v", users)
 	}
-
-	eveCount := 0
-	for _, user := range users {
-		if user.Username == "eve" {
-			eveCount++
-		}
-	}
-
-	if eveCount != 1 {
-		t.Fatalf("expected exactly one user with username 'eve', got %d", eveCount)
-	}
+	t.Logf("winner=%s, preserved=%s", before[winner].Username, before[loser].Username)
 }
