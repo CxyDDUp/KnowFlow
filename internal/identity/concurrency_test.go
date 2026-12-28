@@ -62,6 +62,7 @@ func startTogether(n int, work func(int)) {
 }
 
 func TestConcurrentRegisterSameName(t *testing.T) {
+	ctx := t.Context()
 	const n = 1000
 	store := NewStore()
 	services := [2]*Service{NewService(store), NewService(store)}
@@ -72,7 +73,7 @@ func TestConcurrentRegisterSameName(t *testing.T) {
 	// Only the parent reads after startTogether returns. Make room for all n sends.
 	results := make(chan result, n)
 	startTogether(n, func(i int) {
-		u, err := services[i%2].Register("alice")
+		u, err := services[i%2].Register(ctx, "alice")
 		results <- result{u, err}
 	})
 	close(results)
@@ -107,6 +108,7 @@ func TestConcurrentRegisterSameName(t *testing.T) {
 }
 
 func TestConcurrentRegisterDistinctNames(t *testing.T) {
+	ctx := t.Context()
 	const n = 128
 	store := NewStore()
 	svc := NewService(store)
@@ -114,7 +116,7 @@ func TestConcurrentRegisterDistinctNames(t *testing.T) {
 	users := make([]User, n)
 	errs := make([]error, n)
 	startTogether(n, func(i int) {
-		users[i], errs[i] = svc.Register(fmt.Sprintf("member-%d", i))
+		users[i], errs[i] = svc.Register(ctx, fmt.Sprintf("member-%d", i))
 	})
 
 	seen := make(map[uint64]bool, n)
@@ -131,6 +133,7 @@ func TestConcurrentRegisterDistinctNames(t *testing.T) {
 }
 
 func TestConcurrentReadRenameDelete(t *testing.T) {
+	ctx := t.Context()
 	const n = 32
 	store := NewStore()
 	before := make([]User, n)
@@ -157,7 +160,7 @@ func TestConcurrentReadRenameDelete(t *testing.T) {
 		}
 
 		for range 4 {
-			u, err := store.GetByUsername(old.Username)
+			u, err := store.GetByUsername(ctx, old.Username)
 			if err == nil && u != old {
 				errs[i] = fmt.Errorf("old name %q resolved to %+v", old.Username, u)
 				return
@@ -196,14 +199,14 @@ func TestConcurrentReadRenameDelete(t *testing.T) {
 	}
 	for i, old := range before {
 		name := fmt.Sprintf("new-%d", i)
-		if _, err := store.GetByUsername(old.Username); !errors.Is(err, ErrUserNotFound) {
+		if _, err := store.GetByUsername(ctx, old.Username); !errors.Is(err, ErrUserNotFound) {
 			t.Fatalf("old name %q must be absent, got %v", old.Username, err)
 		}
 		if i%2 == 0 {
 			if _, err := store.GetByID(old.ID); !errors.Is(err, ErrUserNotFound) {
 				t.Fatalf("deleted ID %d: %v", old.ID, err)
 			}
-			if _, err := store.GetByUsername(name); !errors.Is(err, ErrUserNotFound) {
+			if _, err := store.GetByUsername(ctx, name); !errors.Is(err, ErrUserNotFound) {
 				t.Fatalf("deleted name %q: %v", name, err)
 			}
 		} else {
@@ -213,6 +216,7 @@ func TestConcurrentReadRenameDelete(t *testing.T) {
 }
 
 func TestConcurrentRenameSameName(t *testing.T) {
+	ctx := t.Context()
 	store := NewStore()
 	before := [2]User{mustCreate(t, store, "alice"), mustCreate(t, store, "bob")}
 	var got [2]User
@@ -239,7 +243,7 @@ func TestConcurrentRenameSameName(t *testing.T) {
 	}
 	checkUser(t, store, want)
 	checkUser(t, store, before[loser])
-	if _, err := store.GetByUsername(before[winner].Username); !errors.Is(err, ErrUserNotFound) {
+	if _, err := store.GetByUsername(ctx, before[winner].Username); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("winner's old name %q still resolves: %v", before[winner].Username, err)
 	}
 	if users := store.List(); len(users) != 2 {

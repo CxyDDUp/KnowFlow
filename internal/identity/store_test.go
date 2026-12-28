@@ -7,7 +7,7 @@ import (
 
 func mustCreate(t *testing.T, s *Store, name string) User {
 	t.Helper()
-	u, err := s.Create(name)
+	u, err := s.Create(t.Context(), name)
 	if err != nil {
 		t.Fatalf("Create(%q): %v", name, err)
 	}
@@ -20,7 +20,7 @@ func checkUser(t *testing.T, s *Store, want User) {
 	if got, err := s.GetByID(want.ID); err != nil || got != want {
 		t.Fatalf("GetByID(%d) = %+v, %v; want %+v", want.ID, got, err, want)
 	}
-	if got, err := s.GetByUsername(want.Username); err != nil || got != want {
+	if got, err := s.GetByUsername(t.Context(), want.Username); err != nil || got != want {
 		t.Fatalf("GetByUsername(%q) = %+v, %v; want %+v", want.Username, got, err, want)
 	}
 }
@@ -34,7 +34,7 @@ func TestCreateAndLookup(t *testing.T) {
 	}
 	checkUser(t, s, a)
 	checkUser(t, s, b)
-	if got, err := s.GetByUsername(" alice "); err != nil || got != a {
+	if got, err := s.GetByUsername(t.Context(), " alice "); err != nil || got != a {
 		t.Fatalf("lookup with spaces: %+v, %v; want %+v", got, err, a)
 	}
 }
@@ -42,10 +42,10 @@ func TestCreateAndLookup(t *testing.T) {
 func TestCreateValidation(t *testing.T) {
 	s := NewStore()
 	a := mustCreate(t, s, "alice")
-	if _, err := s.Create(" \t "); !errors.Is(err, ErrInvalidUsername) {
+	if _, err := s.Create(t.Context(), " \t "); !errors.Is(err, ErrInvalidUsername) {
 		t.Fatalf("blank username: got %v, want ErrInvalidUsername", err)
 	}
-	if _, err := s.Create(" alice "); !errors.Is(err, ErrUsernameTaken) {
+	if _, err := s.Create(t.Context(), " alice "); !errors.Is(err, ErrUsernameTaken) {
 		t.Fatalf("duplicate username: got %v, want ErrUsernameTaken", err)
 	}
 	upper := mustCreate(t, s, "Alice")
@@ -63,10 +63,10 @@ func TestLookupMissingAndSeparateStores(t *testing.T) {
 	if _, err := other.GetByID(a.ID); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("unknown ID: got %v, want ErrUserNotFound", err)
 	}
-	if _, err := other.GetByUsername("alice"); !errors.Is(err, ErrUserNotFound) {
+	if _, err := other.GetByUsername(t.Context(), "alice"); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("unknown name: got %v, want ErrUserNotFound", err)
 	}
-	if _, err := s.GetByUsername("   "); !errors.Is(err, ErrInvalidUsername) {
+	if _, err := s.GetByUsername(t.Context(), "   "); !errors.Is(err, ErrInvalidUsername) {
 		t.Fatalf("blank name: got %v, want ErrInvalidUsername", err)
 	}
 	checkUser(t, s, a)
@@ -81,7 +81,7 @@ func TestRenameUpdatesBothIndexes(t *testing.T) {
 		t.Fatalf("Rename: got %+v, %v; want %+v", got, err, want)
 	}
 	checkUser(t, s, want)
-	if _, err := s.GetByUsername("alice"); !errors.Is(err, ErrUserNotFound) {
+	if _, err := s.GetByUsername(t.Context(), "alice"); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("old name still resolves: %v", err)
 	}
 	replacement := mustCreate(t, s, "alice")
@@ -130,7 +130,7 @@ func TestDeleteFreesOnlyTheName(t *testing.T) {
 	if _, err := s.GetByID(a.ID); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("deleted ID: got %v, want ErrUserNotFound", err)
 	}
-	if _, err := s.GetByUsername("alice"); !errors.Is(err, ErrUserNotFound) {
+	if _, err := s.GetByUsername(t.Context(), "alice"); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("deleted name: got %v, want ErrUserNotFound", err)
 	}
 	if err := s.Delete(a.ID); !errors.Is(err, ErrUserNotFound) {

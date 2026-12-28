@@ -2,6 +2,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"sort"
 	"strings"
@@ -19,7 +20,7 @@ type User struct {
 	Username string
 }
 
-// Store is for sequential use. Construct it with NewStore.
+// Store supports concurrent use. Construct it with NewStore and do not copy it.
 type Store struct {
 	mu           sync.RWMutex
 	nextID       uint64
@@ -35,13 +36,19 @@ func NewStore() *Store {
 	}
 }
 
-func (s *Store) Create(name string) (User, error) {
+func (s *Store) Create(ctx context.Context, name string) (User, error) {
+	if err := ctx.Err(); err != nil {
+		return User{}, err
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return User{}, ErrInvalidUsername
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return User{}, err
+	}
 	if _, exists := s.idByUsername[name]; exists {
 		return User{}, ErrUsernameTaken
 	}
@@ -75,12 +82,18 @@ func (s *Store) getByIDLocked(id uint64) (User, error) {
 	return u, nil
 }
 
-func (s *Store) GetByUsername(name string) (User, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+func (s *Store) GetByUsername(ctx context.Context, name string) (User, error) {
+	if err := ctx.Err(); err != nil {
+		return User{}, err
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return User{}, ErrInvalidUsername
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return User{}, err
 	}
 	id, ok := s.idByUsername[name]
 	if !ok {

@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -15,7 +16,7 @@ type repoSpy struct {
 	created   User
 }
 
-func (r *repoSpy) GetByUsername(name string) (User, error) {
+func (r *repoSpy) GetByUsername(ctx context.Context, name string) (User, error) {
 	r.lookups = append(r.lookups, name)
 	if r.lookupErr != nil {
 		return User{}, r.lookupErr
@@ -23,7 +24,7 @@ func (r *repoSpy) GetByUsername(name string) (User, error) {
 	return User{ID: 7, Username: name}, nil
 }
 
-func (r *repoSpy) Create(name string) (User, error) {
+func (r *repoSpy) Create(ctx context.Context, name string) (User, error) {
 	r.creates = append(r.creates, name)
 	return r.created, r.createErr
 }
@@ -33,14 +34,14 @@ var _ UserRepository = (*repoSpy)(nil)
 func TestServiceAvailabilityWithStore(t *testing.T) {
 	store := NewStore()
 	svc := NewService(store)
-	free, err := svc.UsernameAvailable("alice")
+	free, err := svc.UsernameAvailable(t.Context(), "alice")
 	if err != nil || !free {
 		t.Fatalf("unused name: got (%v, %v), want (true, nil)", free, err)
 	}
-	if _, err := store.Create("alice"); err != nil {
+	if _, err := store.Create(t.Context(), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	free, err = svc.UsernameAvailable("alice")
+	free, err = svc.UsernameAvailable(t.Context(), "alice")
 	if err != nil || free {
 		t.Fatalf("taken name: got (%v, %v), want (false, nil)", free, err)
 	}
@@ -48,7 +49,7 @@ func TestServiceAvailabilityWithStore(t *testing.T) {
 
 func TestServiceAvailabilityWrappedNotFound(t *testing.T) {
 	repo := &repoSpy{lookupErr: fmt.Errorf("lookup: %w", ErrUserNotFound)}
-	free, err := NewService(repo).UsernameAvailable("  Alice  ")
+	free, err := NewService(repo).UsernameAvailable(t.Context(), "  Alice  ")
 	if err != nil || !free {
 		t.Fatalf("wrapped ErrUserNotFound: got (%v, %v), want (true, nil)", free, err)
 	}
@@ -60,7 +61,7 @@ func TestServiceAvailabilityWrappedNotFound(t *testing.T) {
 func TestServiceAvailabilityFailure(t *testing.T) {
 	offline := errors.New("storage unavailable")
 	repo := &repoSpy{lookupErr: offline}
-	free, err := NewService(repo).UsernameAvailable("alice")
+	free, err := NewService(repo).UsernameAvailable(t.Context(), "alice")
 	if free || !errors.Is(err, offline) {
 		t.Fatalf("failure: got (%v, %v), want (false, wrapped storage error)", free, err)
 	}
@@ -71,7 +72,7 @@ func TestServiceAvailabilityFailure(t *testing.T) {
 
 func TestServiceAvailabilityBlank(t *testing.T) {
 	repo := &repoSpy{}
-	free, err := NewService(repo).UsernameAvailable(" \t ")
+	free, err := NewService(repo).UsernameAvailable(t.Context(), " \t ")
 	if free || !errors.Is(err, ErrInvalidUsername) {
 		t.Fatalf("blank name: got (%v, %v), want (false, ErrInvalidUsername)", free, err)
 	}
@@ -83,15 +84,15 @@ func TestServiceAvailabilityBlank(t *testing.T) {
 func TestServiceRegisterWithStore(t *testing.T) {
 	store := NewStore()
 	svc := NewService(store)
-	u, err := svc.Register(" Alice ")
+	u, err := svc.Register(t.Context(), " Alice ")
 	if err != nil || u.Username != "Alice" || u.ID == 0 {
 		t.Fatalf("Register returned (%+v, %v)", u, err)
 	}
-	got, err := store.GetByUsername("Alice")
+	got, err := store.GetByUsername(t.Context(), "Alice")
 	if err != nil || got != u {
 		t.Fatalf("injected store returned (%+v, %v), want %+v", got, err, u)
 	}
-	if _, err := svc.Register("Alice"); !errors.Is(err, ErrUsernameTaken) {
+	if _, err := svc.Register(t.Context(), "Alice"); !errors.Is(err, ErrUsernameTaken) {
 		t.Fatalf("duplicate: got %v, want ErrUsernameTaken", err)
 	}
 }
@@ -99,7 +100,7 @@ func TestServiceRegisterWithStore(t *testing.T) {
 func TestServiceRegisterOneWrite(t *testing.T) {
 	want := User{ID: 42, Username: "Alice"}
 	repo := &repoSpy{created: want}
-	got, err := NewService(repo).Register("  Alice  ")
+	got, err := NewService(repo).Register(t.Context(), "  Alice  ")
 	if err != nil || got != want {
 		t.Fatalf("Register returned (%+v, %v), want %+v", got, err, want)
 	}
@@ -110,7 +111,7 @@ func TestServiceRegisterOneWrite(t *testing.T) {
 
 func TestServiceRegisterBlank(t *testing.T) {
 	repo := &repoSpy{}
-	got, err := NewService(repo).Register(" \n ")
+	got, err := NewService(repo).Register(t.Context(), " \n ")
 	if got != (User{}) || !errors.Is(err, ErrInvalidUsername) {
 		t.Fatalf("blank name: got (%+v, %v), want empty User and ErrInvalidUsername", got, err)
 	}
@@ -122,7 +123,7 @@ func TestServiceRegisterBlank(t *testing.T) {
 func TestServiceRegisterWriteFailure(t *testing.T) {
 	offline := errors.New("storage unavailable")
 	repo := &repoSpy{createErr: offline}
-	got, err := NewService(repo).Register("alice")
+	got, err := NewService(repo).Register(t.Context(), "alice")
 	if got != (User{}) || !errors.Is(err, offline) {
 		t.Fatalf("write failure: got (%+v, %v), want empty User and original error chain", got, err)
 	}
@@ -136,15 +137,15 @@ func TestServiceRegisterAfterStaleCheck(t *testing.T) {
 	store := NewStore()
 	a := NewService(store)
 	b := NewService(store)
-	free, err := a.UsernameAvailable("alice")
+	free, err := a.UsernameAvailable(t.Context(), "alice")
 	if err != nil || !free {
 		t.Fatalf("A expected a free name, got (%v, %v)", free, err)
 	}
-	winner, err := b.Register("alice")
+	winner, err := b.Register(t.Context(), "alice")
 	if err != nil {
 		t.Fatalf("B should register first: %v", err)
 	}
-	if _, err := a.Register("alice"); !errors.Is(err, ErrUsernameTaken) {
+	if _, err := a.Register(t.Context(), "alice"); !errors.Is(err, ErrUsernameTaken) {
 		t.Fatalf("A's earlier check must not reserve the name, got %v", err)
 	}
 	if users := store.List(); len(users) != 1 || users[0] != winner {
@@ -161,7 +162,7 @@ func TestServiceAvailabilityAfterDelete(t *testing.T) {
 	user := mustCreate(t, store, "alice")
 
 	// 1. 使用 service 查询 alice 是否可用
-	available, err := service.UsernameAvailable("alice")
+	available, err := service.UsernameAvailable(t.Context(), "alice")
 
 	// 2. 验证 alice 当前不可用
 	if err != nil {
@@ -177,7 +178,7 @@ func TestServiceAvailabilityAfterDelete(t *testing.T) {
 	}
 
 	// 4. 再次使用原来的 service 查询 alice
-	available, err = service.UsernameAvailable("alice")
+	available, err = service.UsernameAvailable(t.Context(), "alice")
 
 	// 5. 验证 alice 已经可以使用
 	if err != nil {
