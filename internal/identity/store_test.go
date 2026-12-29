@@ -73,9 +73,10 @@ func TestLookupMissingAndSeparateStores(t *testing.T) {
 }
 
 func TestRenameUpdatesBothIndexes(t *testing.T) {
-	s := NewStore()
+	s := newFixedRenameStore()
 	a := mustCreate(t, s, "alice")
-	want := User{ID: a.ID, Username: "carol"}
+	want := a
+	want.Username = "carol"
 	got, err := s.Rename(a.ID, " carol ")
 	if err != nil || got != want {
 		t.Fatalf("Rename: got %+v, %v; want %+v", got, err, want)

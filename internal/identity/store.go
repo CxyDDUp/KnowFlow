@@ -4,58 +4,155 @@ package identity
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 var (
-	ErrInvalidUsername = errors.New("username cannot be blank")
-	ErrUsernameTaken   = errors.New("username is already taken")
-	ErrUserNotFound    = errors.New("user not found")
+	ErrInvalidUsername = errors.New(
+		"username cannot be blank",
+	)
+
+	ErrUsernameTaken = errors.New(
+		"username is already taken",
+	)
+
+	ErrUserNotFound = errors.New(
+		"user not found",
+	)
+
+	ErrInvalidID = errors.New(
+		"user ID must exceed the last assigned ID",
+	)
+
+	ErrIDExhausted = errors.New(
+		"user ID sequence exhausted",
+	)
 )
 
 type User struct {
-	ID       uint64
-	Username string
+	ID        uint64
+	Username  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type StoreDeps struct {
+	NextID func(last uint64) (uint64, error)
+	Now    func() time.Time
 }
 
 // Store supports concurrent use. Construct it with NewStore and do not copy it.
 type Store struct {
 	mu           sync.RWMutex
-	nextID       uint64
+	deps         StoreDeps
+	lastID       uint64
 	byID         map[uint64]User
 	idByUsername map[string]uint64
 }
 
+func nextSequentialID(
+	last uint64,
+) (uint64, error) {
+
+	if last == math.MaxUint64 {
+		return 0, ErrIDExhausted
+	}
+
+	return last + 1, nil
+}
+
 func NewStore() *Store {
+	return NewStoreWithDeps(StoreDeps{})
+}
+
+func NewStoreWithDeps(deps StoreDeps) *Store {
+
+	if deps.NextID == nil {
+		deps.NextID = nextSequentialID
+	}
+
+	if deps.Now == nil {
+		deps.Now = time.Now
+	}
+
 	return &Store{
-		nextID:       1,
+		deps:         deps,
 		byID:         make(map[uint64]User),
 		idByUsername: make(map[string]uint64),
 	}
 }
 
-func (s *Store) Create(ctx context.Context, name string) (User, error) {
+func (s *Store) Create(
+	ctx context.Context,
+	name string,
+) (User, error) {
+
+	// 1. 检查请求是否取消
 	if err := ctx.Err(); err != nil {
 		return User{}, err
 	}
+
+	// 2. 校验用户名
 	name = strings.TrimSpace(name)
+
 	if name == "" {
 		return User{}, ErrInvalidUsername
 	}
+
+	// 3. 获取写锁
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// 4. 等待锁之后再次检查取消
 	if err := ctx.Err(); err != nil {
 		return User{}, err
 	}
+
+	// 5. 判断用户名是否重复
 	if _, exists := s.idByUsername[name]; exists {
 		return User{}, ErrUsernameTaken
 	}
-	u := User{ID: s.nextID, Username: name}
-	s.nextID++
-	s.byID[u.ID] = u
-	s.idByUsername[name] = u.ID
+
+	// 6. 通过注入的函数生成 ID
+	id, err := s.deps.NextID(s.lastID)
+
+	if err != nil {
+		return User{}, fmt.Errorf(
+			"generate user ID: %w", err,
+		)
+	}
+
+	// 7. 校验生成的 ID
+	if id <= s.lastID {
+		return User{}, ErrInvalidID
+	}
+
+	// 8. 获取当前时间
+	now := s.deps.Now().UTC()
+
+	// 9. 实际修改数据前确认请求仍然有效
+	if err := ctx.Err(); err != nil {
+		return User{}, err
+	}
+
+	// 10. 创建用户
+	u := User{
+		ID:        id,
+		Username:  name,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+
+	// 11. 同时更新编号和两个索引
+	s.lastID = id
+	s.byID[id] = u
+	s.idByUsername[name] = id
+
 	return u, nil
 }
 
@@ -127,6 +224,12 @@ func (s *Store) Rename(id uint64, name string) (User, error) {
 	if _, exists := s.idByUsername[name]; exists {
 		return User{}, ErrUsernameTaken
 	}
+	now := s.deps.Now().UTC()
+
+	if now.After(u.UpdatedAt) {
+		u.UpdatedAt = now
+	}
+
 	// 3. 删除旧用户名索引
 	delete(s.idByUsername, u.Username)
 

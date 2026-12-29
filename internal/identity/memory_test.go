@@ -172,8 +172,8 @@ func BenchmarkUserCollection(b *testing.B) {
 func TestMemoryPreviewIsolation(t *testing.T) {
 	s := NewStore()
 
-	mustCreate(t, s, "alice")
-	mustCreate(t, s, "bob")
+	alice := mustCreate(t, s, "alice")
+	bob := mustCreate(t, s, "bob")
 
 	all := s.List()
 
@@ -197,6 +197,6 @@ func TestMemoryPreviewIsolation(t *testing.T) {
 	}
 
 	// TODO 5: 验证 Store 中的数据没有被修改
-	checkUser(t, s, User{ID: 1, Username: "alice"})
-	checkUser(t, s, User{ID: 2, Username: "bob"})
+	checkUser(t, s, alice)
+	checkUser(t, s, bob)
 }

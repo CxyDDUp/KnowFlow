@@ -135,7 +135,7 @@ func TestConcurrentRegisterDistinctNames(t *testing.T) {
 func TestConcurrentReadRenameDelete(t *testing.T) {
 	ctx := t.Context()
 	const n = 32
-	store := NewStore()
+	store := newFixedRenameStore()
 	before := make([]User, n)
 	for i := range n {
 		before[i] = mustCreate(t, store, fmt.Sprintf("old-%d", i))
@@ -210,14 +210,16 @@ func TestConcurrentReadRenameDelete(t *testing.T) {
 				t.Fatalf("deleted name %q: %v", name, err)
 			}
 		} else {
-			checkUser(t, store, User{ID: old.ID, Username: name})
+			want := old
+			want.Username = name
+			checkUser(t, store, want)
 		}
 	}
 }
 
 func TestConcurrentRenameSameName(t *testing.T) {
 	ctx := t.Context()
-	store := NewStore()
+	store := newFixedRenameStore()
 	before := [2]User{mustCreate(t, store, "alice"), mustCreate(t, store, "bob")}
 	var got [2]User
 	var errs [2]error
@@ -237,7 +239,8 @@ func TestConcurrentRenameSameName(t *testing.T) {
 	}
 
 	loser := 1 - winner
-	want := User{ID: before[winner].ID, Username: "eve"}
+	want := before[winner]
+	want.Username = "eve"
 	if got[winner] != want {
 		t.Fatalf("winner returned %+v, want %+v", got[winner], want)
 	}
