@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
@@ -21,6 +22,7 @@ func main() {
 	)
 
 	flag.Parse()
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	// 1. 创建用户仓库
 	store := identity.NewStore()
@@ -37,9 +39,8 @@ func main() {
 		)
 
 		if err != nil {
-			log.Fatalf(
-				"register demo user: %v", err,
-			)
+			logger.Error("demo_user.registration_failed")
+			os.Exit(1)
 		}
 	}
 
@@ -49,13 +50,15 @@ func main() {
 	}
 
 	// 5. 创建路由器
-	router, err := httpapi.NewRouter(
+	router, err := httpapi.NewRouterWithLogger(
 		users,
 		ready,
+		logger,
 	)
 
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("http.router_failed")
+		os.Exit(1)
 	}
 
 	// 6. 配置 HTTP 服务器
@@ -68,15 +71,13 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	log.Printf(
-		"KnowFlow starting at http://%s",
-		server.Addr,
-	)
+	logger.Info("http.starting", "addr", server.Addr)
 
 	// 7. 启动 HTTP 服务
 	if err := server.ListenAndServe(); err != nil &&
 		!errors.Is(err, http.ErrServerClosed) {
 
-		log.Fatal(err)
+		logger.Error("http.listen_failed", "addr", server.Addr)
+		os.Exit(1)
 	}
 }

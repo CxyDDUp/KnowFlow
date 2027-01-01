@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.2.0
+  version: 0.3.0
   description: 本地内存版的存活检查、就绪检查、用户名查询与注册。进程重启后数据清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -14,6 +14,8 @@ paths:
         '200':
           description: 进程可以处理这次 HTTP 请求
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -34,6 +36,8 @@ paths:
         '200':
           description: 当前实例可接收请求
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -48,6 +52,8 @@ paths:
         '503':
           description: 实例尚未就绪或检查超时
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -77,6 +83,8 @@ paths:
         '200':
           description: 查询成功，false 表示用户名已被使用
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -95,6 +103,8 @@ paths:
         '400':
           description: 用户名缺失、重复传入或为空白
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -109,6 +119,8 @@ paths:
         '500':
           description: 内部查询错误
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -123,6 +135,8 @@ paths:
         '503':
           description: 超时或请求被取消，且连接仍允许写回响应
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -161,6 +175,8 @@ paths:
         '201':
           description: 创建成功，ID 为十进制字符串，时间按 UTC 输出
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -177,6 +193,8 @@ paths:
         '400':
           description: JSON 格式、对象字段、字段类型或用户名不合法
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -195,6 +213,8 @@ paths:
         '409':
           description: 用户名已经被使用
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -209,6 +229,8 @@ paths:
         '413':
           description: 请求正文超过 4096 字节
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -223,6 +245,8 @@ paths:
         '415':
           description: 需要唯一的 application/json 媒体类型，若指定字符集则必须是 UTF-8
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -237,6 +261,8 @@ paths:
         '500':
           description: 内部错误，未暴露底层错误文本
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -251,6 +277,8 @@ paths:
         '503':
           description: 调用取消或超时。客户端断开时可能无法收到响应
           headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
             Cache-Control:
               $ref: '#/components/headers/NoStore'
           content:
@@ -264,6 +292,12 @@ paths:
               example: {error: service_unavailable}
 components:
   headers:
+    RequestID:
+      description: 每次请求由服务器独立生成，用于关联日志。客户端传入的同名请求头不会被用作响应 ID。
+      required: true
+      schema:
+        type: string
+        minLength: 1
     NoStore:
       description: 不缓存本次响应
       schema:

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -39,7 +40,17 @@ func NewRouter(
 	users UserService,
 	check ReadyCheck,
 ) (http.Handler, error) {
+	return NewRouterWithLogger(users, check, slog.Default())
+}
 
+func NewRouterWithLogger(
+	users UserService,
+	check ReadyCheck,
+	logger *slog.Logger,
+) (http.Handler, error) {
+	if logger == nil {
+		return nil, errors.New("httpapi: missing logger")
+	}
 	if users == nil || check == nil {
 		return nil, errors.New(
 			"httpapi: missing user service or readiness check",
@@ -55,14 +66,11 @@ func NewRouter(
 	r.HandleMethodNotAllowed = true
 	r.RedirectTrailingSlash = false
 
-	r.Use(gin.CustomRecovery(
-		func(c *gin.Context, _ any) {
-			c.AbortWithStatusJSON(
-				http.StatusInternalServerError,
-				gin.H{"error": "internal_error"},
-			)
-		},
-	))
+	r.Use(
+		withRequestID,
+		accessLog(logger),
+		recoverPanic(logger),
+	)
 
 	r.Use(func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
