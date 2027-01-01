@@ -124,3 +124,55 @@ func ensureOrdinal(ctx context.Context, tx *sql.Tx, user string) (uint64, error)
 	}
 	return ordinal, err
 }
+
+// Batch fills public card totals without caching any per-viewer state.
+func (s Store) Batch(ctx context.Context, ids []string) (map[string]Value, error) {
+	totals := make(map[string]Value, len(ids))
+	if len(ids) == 0 {
+		return totals, nil
+	}
+	if !s.Cache.Hash {
+		keys := make([]string, len(ids))
+		for i, id := range ids {
+			keys[i] = s.Cache.key(id)
+		}
+		values, err := s.Cache.R.MGet(ctx, keys...).Result()
+		if err == nil {
+			for i, x := range values {
+				if raw, ok := x.(string); ok {
+					if v, err := Decode([]byte(raw)); err == nil {
+						totals[ids[i]] = v
+					}
+				}
+			}
+		}
+	}
+	var args []any
+	for _, id := range ids {
+		if _, ok := totals[id]; !ok {
+			args = append(args, id)
+		}
+	}
+	if len(args) == 0 {
+		return totals, nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.id,
+ (SELECT COUNT(*) FROM reactions WHERE article_id=a.id AND kind='like' AND active),
+ (SELECT COUNT(*) FROM reactions WHERE article_id=a.id AND kind='favorite' AND active),
+ (SELECT COUNT(*) FROM comments WHERE article_id=a.id AND deleted_at IS NULL),
+ (SELECT COUNT(*) FROM article_views WHERE article_id=a.id)
+ FROM articles a WHERE a.state='published' AND a.id IN (`+strings.Repeat("?,", len(args)-1)+"?)", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var v Value
+		if err = rows.Scan(&id, &v.Likes, &v.Favorites, &v.Comments, &v.Views); err != nil {
+			return nil, err
+		}
+		totals[id] = v
+	}
+	return totals, rows.Err()
+}

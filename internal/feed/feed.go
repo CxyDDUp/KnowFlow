@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/distribution"
@@ -14,6 +15,7 @@ import (
 var Invalid = errors.New("invalid feed cursor")
 
 type Store struct {
+	Cache  *Cache
 	DB     *sql.DB
 	Config distribution.Config
 }
@@ -49,15 +51,16 @@ func Parse(raw, channel, user string) (Cursor, error) {
 }
 
 type Card struct {
-	ID        string    `json:"id"`
-	Author    string    `json:"author_id"`
-	Nickname  string    `json:"nickname"`
-	Version   int64     `json:"version"`
-	Title     string    `json:"title"`
-	Cover     string    `json:"cover"`
-	Tags      []string  `json:"tags"`
-	Published time.Time `json:"published_at"`
-	Score     int64     `json:"-"`
+	Counts    *counter.Value `json:"counts,omitempty"`
+	ID        string         `json:"id"`
+	Author    string         `json:"author_id"`
+	Nickname  string         `json:"nickname"`
+	Version   int64          `json:"version"`
+	Title     string         `json:"title"`
+	Cover     string         `json:"cover"`
+	Tags      []string       `json:"tags"`
+	Published time.Time      `json:"published_at"`
+	Score     int64          `json:"-"`
 }
 type Page struct {
 	Items []Card    `json:"items"`

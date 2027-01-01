@@ -4,7 +4,7 @@ Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
 from counters_test import check_counters
-from feed_test import check_feed
+from feed_test import check_feed, check_hot
 from social_test import check_social
 from reactions_test import kafka, check_reactions
 from comments_test import check_comments
@@ -80,8 +80,8 @@ def scenario(root):
     def sql(q):
         return sp.check_output(sqlargs + [q], stderr=sp.PIPE, text=True, timeout=5).strip()
 
-    def start(cmd, env=None):
-        proc = sp.Popen(cmd, env=env, stdout=sp.DEVNULL)
+    def start(cmd, env=None, output=sp.DEVNULL):
+        proc = sp.Popen(cmd, env=env, stdout=output)
         processes.append(proc)
         return proc
 
@@ -161,6 +161,7 @@ def scenario(root):
         check_comments(a,b,sql)
         check_social(a,b,sql)
         check_feed(env,sql,start,ready,stop,address)
+        check_hot(env,root,start,ready,stop,address)
         check_reactions(a,b,env,sql,start,until,stop,broker)
         check_counters(env,sql,b)
         token, _ = login(a)
@@ -168,6 +169,7 @@ def scenario(root):
         assert call(b, "me", token=token)[0] == 503
         assert call(a, "auth/login", "POST", {"username": "alice", "password": password})[0] == 503
         assert call(b, "users/" + user["id"])[0] == 200
+        assert call(b,"feed/latest")[0]==200
         cache = start_cache()
         until(lambda: call(a, "me", token=token)[0] == 401)
         assert call(a, "me", token=login(b)[0])[0] == 200

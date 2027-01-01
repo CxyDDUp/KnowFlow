@@ -40,6 +40,7 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
 
 	cfg, err := config.Load(os.LookupEnv)
 	if err != nil {
@@ -129,7 +130,12 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		api = &httpapi.API{Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig},
+		feedCache, err := feed.NewCache(stopCtx, cache.R)
+		if err != nil {
+			return err
+		}
+		defer feedCache.Close()
+		api = &httpapi.API{Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
 			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,

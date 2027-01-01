@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/aliyun/aliyun-oss-go-sdk v3.0.2+incompatible
+	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/gin-gonic/gin v1.13.0
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.3.0
@@ -14,6 +15,7 @@ require (
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.36.0
 	golang.org/x/net v0.64.0
+	golang.org/x/sync v0.25.0
 	gorm.io/driver/mysql v1.6.1
 	gorm.io/gorm v1.31.2
 )

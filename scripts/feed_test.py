@@ -57,3 +57,36 @@ def check_feed(env,sql,start,ready,stop,address):
         print("PASS: feed",mode,"writes",writes,"p50_ms",round(statistics.median(samples),3),
               "create_to_read_ms",round(visible_ms,3))
         stop(proc)
+
+
+def check_hot(env,root,start,ready,stop,address):
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    for n in [1,2]:
+        group=[]
+        for i in range(n):
+            addr=address()
+            log=root/("feed-%d-%d.log"%(n,i))
+            with log.open("wb") as output:
+                proc=start(["bin/api"],{**env,"KNOWFLOW_HTTP_ADDR":addr},output)
+            ready(addr)
+            group.append((addr,proc,log))
+        author=login(group[0][0])[0]
+        aid=publish(group[0][0],author,"cache-%d"%n)
+        def get(i):
+            status,body,_=call(group[i%n][0],"feed/latest")
+            assert status==200,status
+            return [x["id"] for x in body["items"]]
+        with ThreadPoolExecutor(16) as executor:
+            for ids in executor.map(get,range(80)):
+                assert ids[0]==aid
+        assert call(group[0][0],"me/articles/"+aid+"/withdraw","POST",
+                    {"revision":2,"operation_id":"hide"},author)[0]==200
+        assert all(aid not in get(i) for i in range(n))
+        sources=[]
+        for addr,proc,log in group:
+            stop(proc)
+            entries=[json.loads(line) for line in log.read_text().splitlines() if '"feed.cache"' in line]
+            sources.append(entries[-1]["origin_queries"])
+        assert sum(sources)<=8,sources
+        print("PASS: cache instances",n,"80 hot reads then withdrawal, ranking queries",sources)

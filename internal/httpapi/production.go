@@ -47,6 +47,15 @@ func (a *API) routes(r *gin.Engine) {
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
+	v.Use(func(c *gin.Context) {
+		c.Next()
+		if c.Request.Method != "GET" && c.Writer.Status() < 300 && a.Feeds.Cache != nil {
+			path := c.FullPath()
+			if strings.Contains(path, "/following/") || strings.HasSuffix(path, "/publish") || strings.HasSuffix(path, "/withdraw") || strings.HasSuffix(path, "/restore") || strings.HasSuffix(path, "/delete") {
+				a.Feeds.Cache.Invalidate(c.Request.Context())
+			}
+		}
+	})
 	v.POST("/users", a.register)
 	v.POST("/auth/login", a.login)
 	v.POST("/auth/refresh", a.refresh)
@@ -75,6 +84,8 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, feed.Busy):
+		reject(c, 503, "service_unavailable")
 	case errors.Is(err, social.Invalid):
 		reject(c, 400, "invalid_follow")
 	case errors.Is(err, reaction.ErrInvalid):
