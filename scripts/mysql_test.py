@@ -96,7 +96,7 @@ def scenario(root):
     key = root / "jwt.pem"
     sp.run(["openssl", "genrsa", "-out", key, "2048"], check=True, stderr=sp.PIPE)
     cache_socket = str(root / "redis.sock")
-    env.update(KNOWFLOW_JWT_KEY=str(key), KNOWFLOW_REDIS_URL="unix://" + cache_socket,
+    env.update(KNOWFLOW_EVENT_MODE="inline", KNOWFLOW_JWT_KEY=str(key), KNOWFLOW_REDIS_URL="unix://" + cache_socket,
                KNOWFLOW_LOCAL_HTTP="1")
 
     def start_cache():

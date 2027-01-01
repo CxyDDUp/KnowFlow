@@ -1,0 +1,10 @@
+CREATE TABLE replay_log (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ operator_name VARCHAR(80) NOT NULL,
+ consumer VARCHAR(64) NOT NULL,
+ first_id BIGINT NOT NULL,
+ last_id BIGINT NOT NULL,
+ started_at DATETIME(6) NOT NULL,
+ finished_at DATETIME(6),
+ applied INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;

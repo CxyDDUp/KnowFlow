@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -20,6 +23,14 @@ func main() {
 }
 
 func run() error {
+	role := flag.String("role", "reactions", "reactions, notifications, inspect, replay, redrive")
+	from := flag.Int64("from", 1, "first event ID")
+	to := flag.Int64("to", 1<<63-1, "last event ID")
+	operator := flag.String("operator", "", "operator name")
+	partition := flag.Int64("partition", -1, "dead letter partition")
+	offset := flag.Int64("offset", -1, "dead letter offset")
+	group := flag.String("consumer", "notifications", "dead letter consumer")
+	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	db, err := database.Open(ctx, os.Getenv("KNOWFLOW_MYSQL_DSN"))
@@ -29,6 +40,30 @@ func run() error {
 	defer db.SQL.Close()
 	if err = database.Verify(ctx, db.SQL); err != nil {
 		return err
+	}
+	consumer := outbox.Consumer{DB: db.SQL, Group: "notifications", Handle: outbox.Notify}
+	switch *role {
+	case "redrive":
+		return redrive(ctx, consumer, *group, *operator, *partition, *offset)
+	case "notifications":
+		return consumer.Run(ctx, os.Getenv("KNOWFLOW_KAFKA_BROKERS"))
+	case "inspect":
+		var pending, dead int64
+		err := db.SQL.QueryRowContext(ctx, `SELECT COUNT(*),(SELECT COUNT(*) FROM dead_letters WHERE resolved_at IS NULL)
+ FROM outbox o LEFT JOIN event_receipts r ON o.id=r.event_id AND r.consumer='notifications'
+ WHERE o.id BETWEEN ? AND ? AND r.event_id IS NULL`, *from, *to).Scan(&pending, &dead)
+		if err == nil {
+			fmt.Println("pending", pending, "dead", dead)
+		}
+		return err
+	case "replay":
+		if *to == 1<<63-1 {
+			return errors.New("specify end of range")
+		}
+		return consumer.Replay(ctx, *from, *to, *operator)
+	case "reactions":
+	default:
+		return errors.New("unknown worker role")
 	}
 	client, err := reaction.Connect(os.Getenv("KNOWFLOW_KAFKA_BROKERS"), true)
 	if err != nil {

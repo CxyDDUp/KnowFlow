@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
@@ -63,13 +64,29 @@ func (k *Kafka) Run(ctx context.Context, store Store) error {
 		for _, record := range records {
 			var c Command
 			if json.Unmarshal(record.Value, &c) != nil || string(record.Key) != c.key() {
-				return ErrInvalid
+				if err := outbox.Dead(ctx, store.DB, "reactions", record); err != nil {
+					return err
+				}
+				continue
 			}
 			batch = append(batch, c)
 		}
-		if len(batch) > 0 {
-			if err := store.Process(ctx, batch); err != nil {
-				return err
+		if len(records) > 0 {
+			if err := outbox.Retry(ctx, func() error { return store.Process(ctx, batch) }); err != nil {
+				for _, record := range records {
+					var c Command
+					if json.Unmarshal(record.Value, &c) != nil || string(record.Key) != c.key() {
+						continue
+					}
+					if err = store.Process(ctx, []Command{c}); err != nil {
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
+						if err = outbox.Dead(ctx, store.DB, "reactions", record); err != nil {
+							return err
+						}
+					}
+				}
 			}
 			if err := k.CommitRecords(ctx, records...); err != nil && !errors.Is(err, context.Canceled) {
 				return err

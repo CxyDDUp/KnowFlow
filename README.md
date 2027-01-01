@@ -120,3 +120,7 @@ DELETE /api/v1/articles/{id}/comments/{comment} 仅限本人。仍有回复的�
 PUT /api/v1/me/following/{用户 ID} 提交布尔值 active，重复设置返回当前状态。GET /api/v1/users/{id}/followers、/following 和 /articles 查看粉丝、关注和公开文章。GET /api/v1/me/following/articles 查看关注作者的文章。列表按 ID 倒序，使用 before 传上页末尾 ID。
 
 GET /api/v1/me/notifications 返回本人消息 items、总未读 unread 和最新消息 ID through。PUT /api/v1/me/notifications/{id}/read 标记单条。全部已读使用 PUT /api/v1/me/notifications/all/read，在请求体中回传点击时的 through，之后到达的消息不受影响。消息只保存目标 ID，读取时按当前权限补充标题，已撤回目标仅保留失效提示。收藏和自己触发的动作不发消息。
+
+## M13 可靠事件
+
+生产默认通过 MySQL ROW Binlog、Debezium 和 Kafka 投递 Outbox，独立运行 bin/worker -role notifications。仅在本机小规模开发时可在 API 和互动 Worker 同时设置 KNOWFLOW_EVENT_MODE=inline，直接在业务事务内写入消息。详见 [部署、演练与恢复](deploy/connect/README.md)。
