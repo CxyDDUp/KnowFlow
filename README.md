@@ -181,3 +181,13 @@ GET /api/v1/feed/latest 和 /api/v1/feed/hot 支持访客。GET /api/v1/me/feed 
 Redis 使用服务器时间和 Lua 原子执行令牌桶。按请求来源 IP 与去除首尾空白的用户名组合，登录默认每分钟 10 次，可用 KNOWFLOW_LOGIN_PER_MINUTE 调整至 1–180。另有每 IP 每分钟 180 次登录上限。点赞、收藏、评论和关注共享每用户每分钟 120 次，问答每用户每分钟 10 次。公开读取按 IP 和路由每分钟 600 次。额度用尽返回 429、Retry-After 响应头和 retry_after 秒数。
 
 Redis 断线时登录、刷新和受保护操作返回 503，公开读取使用每进程 30 次/分钟的保守桶，按 IP 与路由隔离。未配置可信代理，按直连地址识别请求来源。部署代理需要明确可信网段。集成测试用独立的两台默认配置实例检查共享额度、身份隔离和恢复，其余批量功能测试使用较高的登录额度。
+
+## M19 中文搜索
+
+配置 KNOWFLOW_ES_URL 与可选的 KNOWFLOW_ES_API_KEY，生产使用有认证的 HTTPS。首次迁移后运行 bin/index 建立 knowflow-articles 别名，再启动 bin/worker -role search。后续重建使用新索引，增量更新在构建期间双写。旧版本通过 external_gte 和撤回标记阻止覆盖，切换别名前刷新新索引。保留旧索引便于核查，运维需要安排磁盘保留策略。
+
+- GET /api/v1/search?q=数据库 支持 tag 筛选和 rank 参数，默认 bm25，另有 hot、boost、decay。标题、标签和正文使用 CJK 分词，依次加权 4、2、1。返回的高亮片段已启用 HTML 编码，前端只应解释 mark 标签。
+- GET /api/v1/search/suggest?q=数据库 提供最多 8 条标题前缀匹配。所有结果返回前向 MySQL 复核当前文章版本和公开状态。
+- 传 next 作为 cursor 翻页，查询、标签和排序必须保持一致。PIT 与 search_after 位置由服务端保留约 110 秒，过期返回 400，服务异常返回 503。
+
+本机集成测试需设置 ES_HOME 指向解压后的 Elasticsearch 8.19.3，默认 bin/elastic/elasticsearch-8.19.3。执行 go build -o bin/ ./cmd/... 和 KF_TEST_SEARCH=1 python3 scripts/mysql_test.py。脚本使用独立的回环节点与临时配置，不会连接个人搜索集群。

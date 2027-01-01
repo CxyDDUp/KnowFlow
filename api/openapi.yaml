@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.18.0
+  version: 0.19.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -773,6 +773,30 @@ paths:
         '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 返回 items、as_of 及可选的 next}
         '400': {description: 游标错误或已过期}
+  /api/v1/search:
+    get:
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: tag, in: query, schema: {type: string, maxLength: 64}}
+        - {name: rank, in: query, schema: {type: string, enum: [bm25, hot, boost, decay]}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 当前可见搜索命中及可选翻页游标}
+        '400': {description: 查询参数无效或游标过期}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: 检索暂不可用}
+  /api/v1/search/suggest:
+    get:
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: tag, in: query, schema: {type: string, maxLength: 64}}
+        - {name: rank, in: query, schema: {type: string, enum: [bm25, hot, boost, decay]}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 当前可见搜索命中及可选翻页游标}
+        '400': {description: 查询参数无效或游标过期}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: 检索暂不可用}
 components:
   schemas:
     Preview:

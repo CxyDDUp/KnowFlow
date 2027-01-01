@@ -8,6 +8,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/distribution"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
+	"github.com/CxyDDUp/KnowFlow/internal/search"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -61,10 +62,14 @@ func run() error {
 		consumer.Group = "feed"
 		consumer.Handle = config.Project
 	}
+	if *role == "search" || *group == "search" {
+		consumer.Group = "search"
+		consumer.Handle = search.Open(db.SQL, nil).Project
+	}
 	switch *role {
 	case "redrive":
 		return redrive(ctx, consumer, *group, *operator, *partition, *offset)
-	case "notifications", "counts", "feed":
+	case "notifications", "counts", "feed", "search":
 		return consumer.Run(ctx, os.Getenv("KNOWFLOW_KAFKA_BROKERS"))
 	case "inspect":
 		var pending, dead int64

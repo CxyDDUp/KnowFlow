@@ -4,6 +4,7 @@ Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
 from counters_test import check_counters
+from search_test import start_search, check_search
 from feed_test import check_feed, check_hot
 from limits_test import check_limits
 from social_test import check_social
@@ -119,6 +120,10 @@ def scenario(root):
         assert proc.wait(timeout=25) == 0
 
     try:
+        if os.getenv("KF_TEST_SEARCH")=="1":
+            es=start_search(root,env,start,address,until)
+        else:
+            env.pop("KNOWFLOW_ES_URL",None)
         broker = kafka(root, env, start, address, until)
         start_minio(root, env, start, address, until)
         cache = start_cache()
@@ -164,6 +169,11 @@ def scenario(root):
         check_feed(env,sql,start,ready,stop,address)
         check_hot(env,root,start,ready,stop,address)
         check_limits(env,start,ready,stop,address)
+        if os.getenv("KF_TEST_SEARCH")=="1":
+            check_search(a,env,sql)
+            es.terminate()
+            es.wait(timeout=40)
+        assert call(a,"search?q=missing")[0]==503
         check_reactions(a,b,env,sql,start,until,stop,broker)
         check_counters(env,sql,b)
         token, _ = login(a)

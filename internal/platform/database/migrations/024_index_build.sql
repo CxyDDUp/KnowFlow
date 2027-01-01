@@ -1,0 +1,8 @@
+CREATE TABLE index_builds (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ index_name VARCHAR(128) NOT NULL UNIQUE,
+ started_at DATETIME(6) NOT NULL,
+ completed_at DATETIME(6) NULL,
+ active BOOLEAN NOT NULL DEFAULT TRUE,
+ INDEX(active)
+) ENGINE=InnoDB;

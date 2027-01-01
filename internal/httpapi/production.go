@@ -18,11 +18,13 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/limit"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
+	"github.com/CxyDDUp/KnowFlow/internal/search"
 	"github.com/CxyDDUp/KnowFlow/internal/social"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Search       search.Store
 	Limits       *limit.Limiter
 	LoginQuota   int
 	Feeds        feed.Store
@@ -70,6 +72,8 @@ func (a *API) routes(r *gin.Engine) {
 	a.commentRoutes(v)
 	a.reactionRoutes(v, me)
 	a.socialRoutes(v, me)
+	v.GET("/search", a.search(false))
+	v.GET("/search/suggest", a.search(true))
 	v.GET("/feed/latest", a.feed("latest"))
 	v.GET("/feed/hot", a.feed("hot"))
 	me.GET("/feed", a.feed("following"))
@@ -88,6 +92,10 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, search.Invalid):
+		reject(c, 400, "invalid_search")
+	case errors.Is(err, search.Unavailable):
+		reject(c, 503, "search_unavailable")
 	case errors.Is(err, feed.Busy):
 		reject(c, 503, "service_unavailable")
 	case errors.Is(err, social.Invalid):

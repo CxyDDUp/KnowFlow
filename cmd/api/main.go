@@ -30,6 +30,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/platform/limit"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
+	"github.com/CxyDDUp/KnowFlow/internal/search"
 	"github.com/CxyDDUp/KnowFlow/internal/social"
 	"github.com/gin-gonic/gin"
 )
@@ -143,7 +144,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 				return errors.New("invalid KNOWFLOW_LOGIN_PER_MINUTE")
 			}
 		}
-		api = &httpapi.API{Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
+		api = &httpapi.API{Search: search.Open(pool.SQL, cache.R), Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
 			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,
