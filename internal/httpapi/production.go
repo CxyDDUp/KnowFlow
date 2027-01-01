@@ -14,10 +14,12 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"github.com/CxyDDUp/KnowFlow/internal/reaction"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Reactions    reaction.Store
 	Comments     comment.Store
 	Media        media.Store
 	Articles     article.Store
@@ -47,6 +49,7 @@ func (a *API) routes(r *gin.Engine) {
 	a.articleRoutes(v, me)
 	a.mediaRoutes(v, me)
 	a.commentRoutes(v)
+	a.reactionRoutes(v, me)
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)
@@ -62,6 +65,12 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, reaction.ErrInvalid):
+		reject(c, 400, "invalid_reaction")
+	case errors.Is(err, reaction.ErrConflict):
+		reject(c, 409, "operation_conflict")
+	case errors.Is(err, reaction.ErrQueue):
+		reject(c, 503, "queue_unavailable")
 	case errors.Is(err, comment.Invalid):
 		reject(c, 400, "invalid_comment")
 	case errors.Is(err, comment.Conflict):

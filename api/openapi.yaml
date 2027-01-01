@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.10.0
+  version: 0.11.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -582,6 +582,56 @@ paths:
         '204': {description: 评论已删除}
         '403': {description: 仅允许删除本人的评论}
         '404': {description: 文章或评论不可见}
+  /api/v1/me/articles/{id}/reactions/{kind}:
+    put:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [like, favorite]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation_id, active]
+              properties:
+                operation_id: {type: string, pattern: '^[a-zA-Z0-9_-]{1,80}$'}
+                active: {type: boolean}
+      responses:
+        '202': {description: 已受理，请按操作 ID 查询最终结果}
+        '409': {description: 操作冲突}
+        '503': {description: 暂未确认}
+  /api/v1/me/operations/{operation_id}:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: operation_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 本人操作状态}
+        '404': {description: 操作不存在}
+  /api/v1/me/favorites:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 本人的收藏列表}
+  /api/v1/me/articles/{id}/reactions:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 点赞与收藏统计}
+        '404': {description: 文章不可见}
+  /api/v1/articles/{id}/reactions:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 点赞与收藏统计}
+        '404': {description: 文章不可见}
 components:
   schemas:
     Preview:

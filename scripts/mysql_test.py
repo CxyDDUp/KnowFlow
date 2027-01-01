@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from reactions_test import kafka, check_reactions
 from comments_test import check_comments
 from media_test import start_minio, check_media
 from articles_test import check_articles
@@ -114,6 +115,7 @@ def scenario(root):
         assert proc.wait(timeout=25) == 0
 
     try:
+        broker = kafka(root, env, start, address, until)
         start_minio(root, env, start, address, until)
         cache = start_cache()
         db = start_db()
@@ -136,7 +138,7 @@ def scenario(root):
         stop(api)
         migrate()
         api = start(["bin/api"], env)
-        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b})
+        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b, "KNOWFLOW_REACTION_MODE":"sync"})
         ready(a)
         ready(b)
         assert lookup(a, "alice") == (200, {"available": False})
@@ -153,6 +155,7 @@ def scenario(root):
         check_articles(a, b, sql)
         check_media(a, b, sql, env)
         check_comments(a,b,sql)
+        check_reactions(a,b,env,sql,start,until,stop,broker)
         token, _ = login(a)
         stop(cache)
         assert call(b, "me", token=token)[0] == 503
@@ -179,7 +182,7 @@ def scenario(root):
         assert lookup(a, "alice")[0] == register(a, "offline")[0] == 503
         assert sp.run(["bin/api"], env={**env, "KNOWFLOW_HTTP_ADDR": b},
                       timeout=14).returncode == 1
-        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b})
+        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b, "KNOWFLOW_REACTION_MODE":"sync"})
         time.sleep(.3)
         db = start_db()
         ready(a)

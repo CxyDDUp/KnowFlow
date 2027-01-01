@@ -106,3 +106,11 @@ content 字段为 title、markdown、tags 字符串数组和可选的 cover。�
 GET /api/v1/articles/{id}/comments 按创建时间和 ID 升序返回 items、可见评论及回复总数 count。每页 20 条，把 next 作为下一页的 after。对同一路径携带访问令牌 POST operation_id、纯文本 body（去空白后 1–2000 字）及可选的 reply_to。回复沿用原 root_id，reply_user 指明被回复用户。返回 201 和评论 ID，重复操作复用结果。
 
 DELETE /api/v1/articles/{id}/comments/{comment} 仅限本人。仍有回复的评论保留已删除占位且不计数。文章撤回时读写均返回 404。创建和删除事件与评论同事务入库，事件只含路由所需的 ID，正文按文章当前状态读取。
+
+## M11 点赞与收藏
+
+默认使用 Kafka。设置 KNOWFLOW_KAFKA_BROKERS（多个地址用逗号分隔），先创建 knowflow.reactions 主题，然后启动 API 和独立的 go run ./cmd/worker。生产环境设置合适的副本数与最小同步副本。仅做同步写基线时可在 API 设置 KNOWFLOW_REACTION_MODE=sync。完整集成测试需要 Kafka 4.x 命令行和 JDK，先运行 go build -o bin/ ./cmd/...。脚本为 Kafka、MySQL、MinIO 和 Redis 创建隔离数据目录，脚本结束时退出这些测试实例。
+
+- PUT /api/v1/me/articles/{id}/reactions/{kind}，kind 为 like 或 favorite。正文携带 active 布尔值和每个用户唯一的 operation_id（1–80 位字母数字、下划线或连字符）。202 响应包含版本与当前处理状态。
+- GET /api/v1/me/operations/{operation_id} 查询本人的结果。unconfirmed 表示队列确认未知，503 或超时后先查询再按原操作重试。queued 表示已受理，applied 表示已生效，superseded 表示已被更新版本取代，failed 表示目标已不可用。按关系分配版本，批次内只落地最高有效版本，重复消费不增加计数。
+- GET /api/v1/me/articles/{id}/reactions 查询自己的状态及公开计数。访客使用 /api/v1/articles/{id}/reactions。GET /api/v1/me/favorites 读取自己的收藏，以末尾文章 ID 作为 before 翻页。已失效收藏可以取消。

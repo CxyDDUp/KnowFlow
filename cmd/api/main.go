@@ -25,6 +25,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
+	"github.com/CxyDDUp/KnowFlow/internal/reaction"
 	"github.com/gin-gonic/gin"
 )
 
@@ -99,8 +100,25 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		api = &httpapi.API{Comments: comment.Store{DB: pool.SQL, IDs: ids},
-			Media: media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+		reactions := reaction.Store{DB: pool.SQL, IDs: ids}
+		switch os.Getenv("KNOWFLOW_REACTION_MODE") {
+		case "sync":
+			reactions.Sync = true
+		case "", "kafka":
+			if brokers := os.Getenv("KNOWFLOW_KAFKA_BROKERS"); brokers != "" {
+				kafka, err := reaction.Connect(brokers, false)
+				if err != nil {
+					return err
+				}
+				defer kafka.Close()
+				reactions.Queue = kafka
+			}
+		default:
+			return errors.New("invalid KNOWFLOW_REACTION_MODE")
+		}
+		api = &httpapi.API{Reactions: reactions,
+			Comments: comment.Store{DB: pool.SQL, IDs: ids},
+			Media:    media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:
