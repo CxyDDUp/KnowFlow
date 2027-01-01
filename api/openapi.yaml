@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.7.0
+  version: 0.8.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -367,7 +367,162 @@ paths:
         - {name: device, in: path, required: true, description: 设备 ID 或 current, schema: {type: string}}
       responses:
         '204': {description: 指定设备已退出}
+  /api/v1/articles/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+  /api/v1/me/articles:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '201': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      security: [{Bearer: []}]
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+    put:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}/versions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+  /api/v1/me/articles/{id}/versions/{version}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer}}
+    get:
+      security: [{Bearer: []}]
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+  /api/v1/me/preview:
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Preview'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}/publish:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}/withdraw:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}/restore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
+  /api/v1/me/articles/{id}/delete:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleCommand'}
+      responses:
+        '200': {description: 请求成功}
+        '404': {description: 不存在或不可见}
+        '409': {description: 草稿版本或操作冲突}
 components:
+  schemas:
+    Preview:
+      type: object
+      properties:
+        markdown: {type: string}
+    ArticleCommand:
+      type: object
+      required: [operation_id]
+      additionalProperties: false
+      properties:
+        operation_id: {type: string, maxLength: 80}
+        revision: {type: integer, description: 除创建外必填}
+        source_version: {type: integer, description: 恢复时使用}
+        confirm: {type: boolean, description: 删除时必须为 true}
+        content:
+          type: object
+          description: 新建或保存草稿时必填
+          additionalProperties: false
+          properties:
+            title: {type: string, maxLength: 120}
+            markdown: {type: string, description: 最大 1 MiB}
+            cover: {type: string}
+            tags: {type: array, maxItems: 5, items: {type: string, maxLength: 64}}
   securitySchemes:
     Bearer: {type: http, scheme: bearer, bearerFormat: JWT}
     Refresh: {type: apiKey, in: cookie, name: kf_refresh}

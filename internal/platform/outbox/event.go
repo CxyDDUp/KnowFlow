@@ -1,0 +1,31 @@
+package outbox
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/requestid"
+	"time"
+)
+
+type Event struct {
+	ID        string    `json:"id"`
+	Aggregate string    `json:"aggregate"`
+	Key       string    `json:"key"`
+	Type      string    `json:"type"`
+	Version   int64     `json:"version"`
+	Trace     string    `json:"trace_id"`
+	Time      time.Time `json:"created_at"`
+	Data      any       `json:"data"`
+}
+
+func Append(ctx context.Context, tx *sql.Tx, e Event) error {
+	e.Trace = requestid.From(ctx)
+	e.Time = time.Now().UTC().Truncate(time.Microsecond)
+	data, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,aggregatetype,aggregateid,type,version,payload,trace_id,created_at) VALUES(?,?,?,?,?,?,?,?)", e.ID, e.Aggregate, e.Key, e.Type, e.Version, data, e.Trace, e.Time)
+	return err
+}

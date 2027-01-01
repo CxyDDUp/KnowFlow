@@ -1,0 +1,4 @@
+CREATE TABLE id_slots (
+  node_id SMALLINT UNSIGNED PRIMARY KEY,
+  last_ms BIGINT NOT NULL
+) ENGINE=InnoDB;

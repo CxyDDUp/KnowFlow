@@ -69,3 +69,22 @@ python3 scripts/smoke.py bin/api
 ```
 
 M05 复盘见 [Issue #11](https://github.com/CxyDDUp/KnowFlow/issues/11)。入口先绑定端口再报告启动成功。退出信号只控制接收新请求，不能用它提前取消已经开始的注册。测试覆盖监听失败、并发切换、正常结束和超时强关。
+
+## M08 文章接口
+
+所有路径相对 /api/v1。除公开读取外需 Bearer 访问令牌。写入携带唯一 operation_id（1–80 字节），重试沿用原参数。409 时保留本地输入并重新读取草稿。每次修改和状态切换递增 revision，只有公开状态变化递增 version。雪花 ID 使用 KNOWFLOW_NODE（默认 0，范围 0–1023），同节点通过 MySQL 分配互斥的逻辑毫秒段。API 账户需要读写 id_slots。
+
+| 请求 | 内容 |
+| --- | --- |
+| POST /me/articles | 传 operation_id 和 content 对象创建草稿，允许空对象 |
+| GET /me/articles | 我的文章，before 为上页末尾 ID，每页最多 20 条 |
+| GET 或 PUT /me/articles/{id} | 读取或完整保存草稿。保存需 operation_id、revision 和 content |
+| POST /me/preview | 传 markdown，返回过滤后的 html |
+| POST /me/articles/{id}/publish | 传 operation_id 和 revision，生成快照与 Outbox 事件 |
+| GET /articles/{id} | 只读当前已发布快照，撤回后返回 404 |
+| GET /me/articles/{id}/versions | 历史快照列表，before 按版本号分页。追加 /{version} 读取详情 |
+| POST /me/articles/{id}/withdraw | 传 operation_id 和 revision 撤回 |
+| POST /me/articles/{id}/restore | 另传 source_version，替换草稿并发布为新版本 |
+| POST /me/articles/{id}/delete | 先撤回已发布文章，再传 operation_id、revision 和 confirm 为 true |
+
+content 字段为 title、markdown、tags 字符串数组和可选的 cover。发布时标题为 1–120 字，正文非空且至多 1 MiB，标签至多 5 个。渲染使用返回的 html。两个 API 实例的并发发布和 Outbox 回滚测试由 scripts/mysql_test.py 执行。

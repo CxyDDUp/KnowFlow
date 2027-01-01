@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/account"
+	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Articles     article.Store
 	Accounts     account.Accounts
 	Sessions     *account.Sessions
 	SecureCookie bool
@@ -33,6 +35,7 @@ func (a *API) routes(r *gin.Engine) {
 	v.POST("/auth/refresh", a.refresh)
 	v.GET("/users/:id", a.profile)
 	me := v.Group("/me", a.required)
+	a.articleRoutes(v, me)
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)
@@ -48,6 +51,10 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, article.Invalid):
+		reject(c, 400, "invalid_article")
+	case errors.Is(err, article.Conflict):
+		reject(c, 409, "article_conflict")
 	case errors.Is(err, account.ErrAuth):
 		reject(c, 401, "unauthorized")
 	case errors.Is(err, account.ErrPassword):

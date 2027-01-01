@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net/netip"
+	"strconv"
 
 	"log/slog"
 	"net"
@@ -15,11 +16,13 @@ import (
 	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/account"
+	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
 	"github.com/gin-gonic/gin"
 )
 
@@ -79,7 +82,18 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 			}
 			secure = false
 		}
-		api = &httpapi.API{Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+		var node int64
+		if raw := os.Getenv("KNOWFLOW_NODE"); raw != "" {
+			node, err = strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return errors.New("invalid KNOWFLOW_NODE")
+			}
+		}
+		ids, err := snowflake.New(pool.SQL, node)
+		if err != nil {
+			return err
+		}
+		api = &httpapi.API{Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:
