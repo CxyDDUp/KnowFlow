@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: KnowFlow HTTP API
+  version: 0.1.0
+  description: 本地内存版的存活检查、就绪检查与用户名查询。进程重启后数据清空。
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /livez:
+    get:
+      operationId: getLiveness
+      summary: 确认 HTTP 服务能响应，不访问外部依赖
+      responses:
+        '200':
+          description: 进程可以处理这次 HTTP 请求
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: {type: string, enum: [alive]}
+              example: {status: alive}
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: 检查实例能否接收业务请求
+      description: 就绪检查的时间预算为 200 毫秒。上游截止时间更早时沿用它。
+      responses:
+        '200':
+          description: 当前实例可接收请求
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ready]}
+              example: {status: ready}
+        '503':
+          description: 实例尚未就绪或检查超时
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: {type: string, enum: [not_ready]}
+              example: {status: not_ready}
+  /api/v1/usernames/availability:
+    get:
+      operationId: getUsernameAvailability
+      summary: 查询当前时刻的用户名可用性
+      description: 查询时间预算为 1 秒。查询不预留用户名，实际注册时仍需判重。
+      parameters:
+        - in: query
+          name: username
+          description: 只传一次。去除首尾空白后不能为空，区分大小写。
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          example: alice
+      responses:
+        '200':
+          description: 查询成功，false 表示用户名已被使用
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [available]
+                properties:
+                  available: {type: boolean}
+              examples:
+                free:
+                  value: {available: true}
+                taken:
+                  value: {available: false}
+        '400':
+          description: 用户名缺失、重复传入或为空白
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [invalid_username]}
+              example: {error: invalid_username}
+        '500':
+          description: 内部查询错误
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [internal_error]}
+              example: {error: internal_error}
+        '503':
+          description: 超时或请求被取消，且连接仍允许写回响应
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [service_unavailable]}
+              example: {error: service_unavailable}
+components:
+  headers:
+    NoStore:
+      description: 不缓存本次响应
+      schema:
+        type: string
+        enum: [no-store]
