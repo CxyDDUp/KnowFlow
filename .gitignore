@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+/bin/
+/api-server
+*.test
+*.prof
+coverage.out
+node_modules/
+dist/
+__pycache__/

@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.3.0
+  version: 0.4.0
   description: 本地内存版的存活检查、就绪检查、用户名查询与注册。进程重启后数据清空。
 servers:
   - url: http://127.0.0.1:8080
+    description: 默认本地地址，启动时可用 KNOWFLOW_HTTP_ADDR 修改
 paths:
   /livez:
     get:
@@ -50,7 +51,7 @@ paths:
                   status: {type: string, enum: [ready]}
               example: {status: ready}
         '503':
-          description: 实例尚未就绪或检查超时
+          description: 实例尚未就绪、正在停止接收业务请求或就绪检查超时
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -133,7 +134,7 @@ paths:
                   error: {type: string, enum: [internal_error]}
               example: {error: internal_error}
         '503':
-          description: 超时或请求被取消，且连接仍允许写回响应
+          description: 实例正在停止接收业务请求、查询超时或被取消，且连接仍允许写回响应
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -275,7 +276,7 @@ paths:
                   error: {type: string, enum: [internal_error]}
               example: {error: internal_error}
         '503':
-          description: 调用取消或超时。客户端断开时可能无法收到响应
+          description: 实例正在停止接收业务请求、调用取消或超时。客户端断开时可能无法收到响应
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

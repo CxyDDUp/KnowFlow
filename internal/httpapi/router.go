@@ -39,7 +39,7 @@ type handlers struct {
 func NewRouter(
 	users UserService,
 	check ReadyCheck,
-) (http.Handler, error) {
+) (*Router, error) {
 	return NewRouterWithLogger(users, check, slog.Default())
 }
 
@@ -47,7 +47,7 @@ func NewRouterWithLogger(
 	users UserService,
 	check ReadyCheck,
 	logger *slog.Logger,
-) (http.Handler, error) {
+) (*Router, error) {
 	if logger == nil {
 		return nil, errors.New("httpapi: missing logger")
 	}
@@ -58,6 +58,10 @@ func NewRouterWithLogger(
 	}
 
 	r := gin.New()
+
+	router := &Router{
+		engine: r,
+	}
 
 	if err := r.SetTrustedProxies(nil); err != nil {
 		return nil, err
@@ -76,6 +80,8 @@ func NewRouterWithLogger(
 		c.Header("Cache-Control", "no-store")
 		c.Next()
 	})
+
+	r.Use(router.admit)
 
 	h := handlers{
 		users: users,
@@ -110,7 +116,7 @@ func NewRouterWithLogger(
 		)
 	})
 
-	return r, nil
+	return router, nil
 }
 
 func live(c *gin.Context) {

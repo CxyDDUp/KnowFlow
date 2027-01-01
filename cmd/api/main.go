@@ -4,80 +4,59 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
-	"net/http"
+	"net"
 	"os"
-	"time"
+	"os/signal"
+	"syscall"
 
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
-
-	demoUser := flag.String(
-		"demo-user",
-		"",
-		"register a temporary user",
-	)
-
+	demoUser := flag.String("demo-user", "", "register a temporary user")
 	flag.Parse()
+	if os.Getenv("GIN_MODE") == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	// 1. 创建用户仓库
-	store := identity.NewStore()
+	cfg, err := config.Load(os.LookupEnv)
+	if err != nil {
+		logger.Error("config.invalid", "error", err)
+		os.Exit(1)
+	}
+	if err := run(cfg, *demoUser, logger); err != nil {
+		logger.Error("http.failed", "error", err)
+		os.Exit(1)
+	}
+}
 
-	// 2. 注入用户业务服务
-	users := identity.NewService(store)
+func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
+	stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	// 3. 可选的本地演示用户
-	if *demoUser != "" {
-
-		_, err := users.Register(
-			context.Background(),
-			*demoUser,
-		)
-
-		if err != nil {
-			logger.Error("demo_user.registration_failed")
-			os.Exit(1)
+	users := identity.NewService(identity.NewStore())
+	if demoUser != "" {
+		if _, err := users.Register(stopCtx, demoUser); err != nil {
+			return errors.New("demo user registration failed")
 		}
 	}
 
-	// 4. 当前内存仓库初始化完成即可就绪
-	ready := func(ctx context.Context) error {
-		return ctx.Err()
-	}
-
-	// 5. 创建路由器
-	router, err := httpapi.NewRouterWithLogger(
-		users,
-		ready,
-		logger,
-	)
-
+	ready := func(ctx context.Context) error { return ctx.Err() }
+	router, err := httpapi.NewRouterWithLogger(users, ready, logger)
 	if err != nil {
-		logger.Error("http.router_failed")
-		os.Exit(1)
+		return err
 	}
 
-	// 6. 配置 HTTP 服务器
-	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
-		Handler:           router,
-		ReadHeaderTimeout: 3 * time.Second,
-		ReadTimeout:       5 * time.Second,
-		WriteTimeout:      5 * time.Second,
-		IdleTimeout:       60 * time.Second,
+	// Bind synchronously so a busy port fails before we log "http.listening".
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
 	}
-
-	logger.Info("http.starting", "addr", server.Addr)
-
-	// 7. 启动 HTTP 服务
-	if err := server.ListenAndServe(); err != nil &&
-		!errors.Is(err, http.ErrServerClosed) {
-
-		logger.Error("http.listen_failed", "addr", server.Addr)
-		os.Exit(1)
-	}
+	return serve(stopCtx, ln, router, cfg, logger)
 }
