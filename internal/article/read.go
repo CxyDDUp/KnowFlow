@@ -3,18 +3,20 @@ package article
 import (
 	"context"
 	"encoding/json"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"time"
 )
 
 type Detail struct {
-	ID       string    `json:"id"`
-	Author   string    `json:"author_id"`
-	State    string    `json:"state"`
-	Version  int64     `json:"version"`
-	Revision int64     `json:"revision,omitempty"`
-	Content  Content   `json:"content"`
-	HTML     string    `json:"html"`
-	SavedAt  time.Time `json:"saved_at"`
+	Counts   *counter.Value `json:"counts,omitempty"`
+	ID       string         `json:"id"`
+	Author   string         `json:"author_id"`
+	State    string         `json:"state"`
+	Version  int64          `json:"version"`
+	Revision int64          `json:"revision,omitempty"`
+	Content  Content        `json:"content"`
+	HTML     string         `json:"html"`
+	SavedAt  time.Time      `json:"saved_at"`
 }
 
 func (s Store) Read(ctx context.Context, id, owner string, version int64) (Detail, error) {

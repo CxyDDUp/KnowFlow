@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"log/slog"
 	"os"
@@ -42,16 +43,25 @@ func run() error {
 		return err
 	}
 	consumer := outbox.Consumer{DB: db.SQL, Group: "notifications", Handle: outbox.Notify}
+	if *role == "counts" || *group == "counts" {
+		cache, err := counter.Open(os.Getenv("KNOWFLOW_REDIS_URL"), os.Getenv("KNOWFLOW_COUNTER_ENCODING"))
+		if err != nil {
+			return err
+		}
+		defer cache.R.Close()
+		consumer.Group = "counts"
+		consumer.Handle = counter.Store{DB: db.SQL, Cache: cache}.Project
+	}
 	switch *role {
 	case "redrive":
 		return redrive(ctx, consumer, *group, *operator, *partition, *offset)
-	case "notifications":
+	case "notifications", "counts":
 		return consumer.Run(ctx, os.Getenv("KNOWFLOW_KAFKA_BROKERS"))
 	case "inspect":
 		var pending, dead int64
 		err := db.SQL.QueryRowContext(ctx, `SELECT COUNT(*),(SELECT COUNT(*) FROM dead_letters WHERE resolved_at IS NULL)
- FROM outbox o LEFT JOIN event_receipts r ON o.id=r.event_id AND r.consumer='notifications'
- WHERE o.id BETWEEN ? AND ? AND r.event_id IS NULL`, *from, *to).Scan(&pending, &dead)
+ FROM outbox o LEFT JOIN event_receipts r ON o.id=r.event_id AND r.consumer=?
+ WHERE o.id BETWEEN ? AND ? AND r.event_id IS NULL`, consumer.Group, *from, *to).Scan(&pending, &dead)
 		if err == nil {
 			fmt.Println("pending", pending, "dead", dead)
 		}

@@ -21,7 +21,7 @@ func redrive(ctx context.Context, c outbox.Consumer, group, operator string, par
 		return err
 	}
 	switch group {
-	case "notifications":
+	case "notifications", "counts":
 		err = c.Apply(ctx, raw)
 	case "reactions":
 		var command reaction.Command

@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from counters_test import check_counters
 from social_test import check_social
 from reactions_test import kafka, check_reactions
 from comments_test import check_comments
@@ -119,6 +120,7 @@ def scenario(root):
         broker = kafka(root, env, start, address, until)
         start_minio(root, env, start, address, until)
         cache = start_cache()
+        sp.run(["go","test","-count=1","-v","./internal/counter"],env={**env,"KF_TEST_REDIS":env["KNOWFLOW_REDIS_URL"]},check=True)
         db = start_db()
         sql("CREATE DATABASE knowflow_test")
         assert sp.run(["bin/api"], env=env, timeout=15).returncode == 1
@@ -158,6 +160,7 @@ def scenario(root):
         check_comments(a,b,sql)
         check_social(a,b,sql)
         check_reactions(a,b,env,sql,start,until,stop,broker)
+        check_counters(env,sql)
         token, _ = login(a)
         stop(cache)
         assert call(b, "me", token=token)[0] == 503

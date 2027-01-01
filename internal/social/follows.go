@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 )
 
@@ -96,9 +97,10 @@ func (s Store) Network(ctx context.Context, user, before string, fans bool) (Net
 }
 
 type Publication struct {
-	ID     string `json:"id"`
-	Author string `json:"author_id"`
-	Title  string `json:"title"`
+	Counts counter.Value `json:"counts"`
+	ID     string        `json:"id"`
+	Author string        `json:"author_id"`
+	Title  string        `json:"title"`
 }
 
 func (s Store) Publications(ctx context.Context, id, before string, following bool) ([]Publication, error) {

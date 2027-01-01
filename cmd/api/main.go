@@ -18,6 +18,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/comment"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
@@ -117,7 +118,13 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		default:
 			return errors.New("invalid KNOWFLOW_REACTION_MODE")
 		}
-		api = &httpapi.API{Social: social.Store{DB: pool.SQL, IDs: ids},
+		cache, err := counter.Open(os.Getenv("KNOWFLOW_REDIS_URL"), os.Getenv("KNOWFLOW_COUNTER_ENCODING"))
+		if err != nil {
+			return err
+		}
+		defer cache.R.Close()
+		api = &httpapi.API{Counters: counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
+			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,
 			Comments:  comment.Store{DB: pool.SQL, IDs: ids},
 			Media:     media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}

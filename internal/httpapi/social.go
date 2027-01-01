@@ -60,6 +60,13 @@ func (a *API) socialRoutes(v, me *gin.RouterGroup) {
 			}
 			result, err := a.Social.Publications(c.Request.Context(), uid, before, following)
 			if !failed(c, err) {
+				for i := range result {
+					value, err := a.Counters.Get(c.Request.Context(), result[i].ID)
+					if failed(c, err) {
+						return
+					}
+					result[i].Counts = value
+				}
 				c.JSON(200, gin.H{"items": result})
 			}
 		}

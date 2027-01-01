@@ -49,7 +49,12 @@ def check_articles(a, b, sql):
     assert "<script" not in published["html"] and "javascript:" not in published["html"]
     assert call(a, "articles/"+str(int(aid)+1))[0] == 404
     assert action("", 3, "edit2", content={**body, "title": "新版"})[0] == 200
-    assert call(b, public)[1] == published
+    again=call(b, public)[1]
+    assert again["content"] == published["content"] and again["version"] == published["version"]
+    assert again["counts"]["views"] == 2
+    for _ in range(2):
+        again=call(b, public, headers={"X-Visit-ID":"same-visit"})[1]
+    assert again["counts"]["views"] == 3
     assert action("/publish", 4, "p2")[0] == 200
     assert call(b, public)[1]["content"]["title"] == "新版"
     assert action("/delete", 5, "too-early", confirm=True)[0] == 409
@@ -68,5 +73,5 @@ def check_articles(a, b, sql):
     assert action("/restore", 9, "undo", source_version=1)[0] == 404
     assert action("/publish", 2, "p1") == one
     assert call(b, public)[0] == call(a, mine, token=author)[0] == 404
-    assert sql("SELECT COUNT(*) FROM knowflow_test.outbox") == "6"
+    assert sql("SELECT COUNT(*) FROM knowflow_test.outbox WHERE aggregatetype='article'") == "6"
     print("PASS: draft privacy, optimistic saves, safe Markdown, rollback, concurrent publish, restore and deletion")

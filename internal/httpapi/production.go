@@ -11,6 +11,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/comment"
+	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
@@ -20,6 +21,7 @@ import (
 )
 
 type API struct {
+	Counters     counter.Store
 	Social       social.Store
 	Reactions    reaction.Store
 	Comments     comment.Store

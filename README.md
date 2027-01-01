@@ -124,3 +124,18 @@ GET /api/v1/me/notifications 返回本人消息 items、总未读 unread 和最�
 ## M13 可靠事件
 
 生产默认通过 MySQL ROW Binlog、Debezium 和 Kafka 投递 Outbox，独立运行 bin/worker -role notifications。仅在本机小规模开发时可在 API 和互动 Worker 同时设置 KNOWFLOW_EVENT_MODE=inline，直接在业务事务内写入消息。详见 [部署、演练与恢复](deploy/connect/README.md)。
+
+## M14 计数和位图
+
+另启 bin/worker -role counts，设置与 API 一致的 KNOWFLOW_REDIS_URL 和 KNOWFLOW_COUNTER_ENCODING（默认 compact，可选 hash）。计数从当前事实刷新，回放旧事件也不会恢复旧关系。Redis 不可用或对应计数不存在时读 MySQL。公开详情可用 X-Visit-ID（至多 80 字节）对同一次打开重试去重，省略时使用每次独立的请求 ID。访问记录在通过版本与公开状态检查后写入，客户端随后中断连接仍可能计数。个人点赞和收藏状态从本人关系接口读取。
+
+compact 使用大端 3 个 uint32 和 1 个 uint64。Redis BITFIELD 对浏览量拆成高低两个 32 位字段，Lua 在进位或借位前验证边界。关系位图按数据库分配的稳定序号每 8192 位分片。Redis 投影不保存正文或授权依据。真实投影用当前事实绝对值覆盖，增减原语单独测试。重放计数时使用 -consumer counts。
+
+### 本机计数微基准
+
+Redis 8.12.2，Unix socket，单客户端顺序写入再读取同一组 1000 条记录，MEMORY USAGE 求和包含键和 Redis 对象开销。复现使用 scripts/mysql_test.py 中的 TestRedis。以下为一次本机记录，不代表端到端性能。
+
+| 编码 | 总字节 | 写操作/秒 | 读操作/秒 | 平均写入 µs | 平均读取 µs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hash | 101890 | 57299 | 86131 | 17.5 | 11.6 |
+| 20 字节 String | 80000 | 82500 | 117819 | 12.1 | 8.5 |

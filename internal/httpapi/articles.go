@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"github.com/CxyDDUp/KnowFlow/internal/article"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/requestid"
 	"github.com/gin-gonic/gin"
 	"strconv"
 )
@@ -52,6 +53,28 @@ func (a *API) detail(private bool) gin.HandlerFunc {
 			}
 		}
 		d, err := a.Articles.Read(c.Request.Context(), id, owner, version)
+		if failed(c, err) {
+			return
+		}
+		if !private {
+			ctx := c.Request.Context()
+			visit := c.GetHeader("X-Visit-ID")
+			if len(visit) > 80 {
+				reject(c, 400, "invalid_visit")
+				return
+			}
+			if visit == "" {
+				visit = requestid.From(ctx)
+			}
+			if failed(c, a.Counters.Visit(ctx, id, visit, d.Version)) {
+				return
+			}
+			counts, err := a.Counters.Get(ctx, id)
+			if failed(c, err) {
+				return
+			}
+			d.Counts = &counts
+		}
 		if !failed(c, err) {
 			c.JSON(200, d)
 		}

@@ -27,7 +27,7 @@ func (c Consumer) Apply(ctx context.Context, raw []byte) error {
 	if json.Unmarshal(raw, &e) != nil || e.Key == "" || e.ID == "" || e.Version < 1 || e.Type == "" {
 		return errors.New("invalid event")
 	}
-	tx, err := c.DB.BeginTx(ctx, nil)
+	tx, err := c.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return err
 	}
