@@ -24,9 +24,14 @@ func (f checkFunc) UsernameAvailable(ctx context.Context, name string) (bool, er
 	return f(ctx, name)
 }
 
+// 查询专用替身仍然满足 HTTP 层的新接口，意外注册会返回错误。
+func (f checkFunc) Register(context.Context, string) (identity.User, error) {
+	return identity.User{}, errors.New("unexpected registration in a query test")
+}
+
 func healthy(ctx context.Context) error { return ctx.Err() }
 
-func testRouter(t *testing.T, users UsernameChecker, check ReadyCheck) http.Handler {
+func testRouter(t *testing.T, users UserService, check ReadyCheck) http.Handler {
 	t.Helper()
 	h, err := NewRouter(users, check)
 	if err != nil {

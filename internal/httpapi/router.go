@@ -17,15 +17,26 @@ type UsernameChecker interface {
 	) (bool, error)
 }
 
+type UserService interface {
+	UsernameChecker
+
+	Register(
+		ctx context.Context,
+		name string,
+	) (identity.User, error)
+}
+
+var _ UserService = (*identity.Service)(nil)
+
 type ReadyCheck func(context.Context) error
 
 type handlers struct {
-	users UsernameChecker
+	users UserService
 	check ReadyCheck
 }
 
 func NewRouter(
-	users UsernameChecker,
+	users UserService,
 	check ReadyCheck,
 ) (http.Handler, error) {
 
@@ -70,6 +81,11 @@ func NewRouter(
 	r.GET(
 		"/api/v1/usernames/availability",
 		h.availability,
+	)
+
+	r.POST(
+		"/api/v1/users",
+		h.register,
 	)
 
 	r.NoRoute(func(c *gin.Context) {

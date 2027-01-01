@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.1.0
-  description: 本地内存版的存活检查、就绪检查与用户名查询。进程重启后数据清空。
+  version: 0.2.0
+  description: 本地内存版的存活检查、就绪检查、用户名查询与注册。进程重启后数据清空。
 servers:
   - url: http://127.0.0.1:8080
 paths:
@@ -122,6 +122,134 @@ paths:
               example: {error: internal_error}
         '503':
           description: 超时或请求被取消，且连接仍允许写回响应
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [service_unavailable]}
+              example: {error: service_unavailable}
+  /api/v1/users:
+    post:
+      operationId: registerUser
+      summary: 在当前内存仓库注册一个用户名
+      description: >-
+        仅创建用户名记录，不设置密码、不发令牌。请求体上限 4096 字节，包含空白。
+        只允许一个 JSON 对象，字段名区分大小写，不接受重复字段或未声明的字段。
+        默认保留用户名大小写，去除首尾空白。业务调用时间预算 1 秒。
+        重复注册已占用的名字返回 409，不重复创建记录。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username]
+              properties:
+                username:
+                  type: string
+                  minLength: 1
+                  description: 去掉首尾空白后不能为空
+            example: {username: alice}
+      responses:
+        '201':
+          description: 创建成功，ID 为十进制字符串，时间按 UTC 输出
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, username, created_at]
+                properties:
+                  id: {type: string, pattern: '^[1-9][0-9]*$'}
+                  username: {type: string}
+                  created_at: {type: string, format: date-time}
+              example: {id: '9007199254740993', username: alice, created_at: '2027-01-01T01:30:00Z'}
+        '400':
+          description: JSON 格式、对象字段、字段类型或用户名不合法
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [invalid_json, invalid_username]}
+              examples:
+                invalid_json:
+                  value: {error: invalid_json}
+                invalid_username:
+                  value: {error: invalid_username}
+        '409':
+          description: 用户名已经被使用
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [username_taken]}
+              example: {error: username_taken}
+        '413':
+          description: 请求正文超过 4096 字节
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [body_too_large]}
+              example: {error: body_too_large}
+        '415':
+          description: 需要唯一的 application/json 媒体类型，若指定字符集则必须是 UTF-8
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [unsupported_media_type]}
+              example: {error: unsupported_media_type}
+        '500':
+          description: 内部错误，未暴露底层错误文本
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error]
+                properties:
+                  error: {type: string, enum: [internal_error]}
+              example: {error: internal_error}
+        '503':
+          description: 调用取消或超时。客户端断开时可能无法收到响应
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
