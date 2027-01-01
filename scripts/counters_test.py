@@ -1,8 +1,10 @@
+from accounts_test import call,login
+from concurrent.futures import ThreadPoolExecutor
 import struct
 import subprocess
 
 
-def check_counters(env,sql):
+def check_counters(env,sql,addr):
     last = sql("SELECT MAX(id) FROM knowflow_test.outbox")
     for _ in range(2):
         subprocess.run(["bin/worker","-role","replay","-consumer","counts","-from","1",
@@ -26,3 +28,36 @@ def check_counters(env,sql):
             (SELECT COUNT(*) FROM knowflow_test.article_views WHERE article_id={aid})""")
         assert counters==tuple(map(int,expected.split()))
     print("PASS: repeated count projection, dense bitmaps and exact MySQL comparison")
+
+    def reconcile(*args):
+        return subprocess.check_output(["bin/reconcile","-operator","integration",*args],
+                                       text=True,env=env,timeout=20)
+
+    aid=sql("SELECT id FROM knowflow_test.articles WHERE state='published' AND draft->>'$.title'='reactions'")
+    assert aid
+    key=f"kf:{{{aid}}}:counts:compact"
+    bit=f"kf:{{{aid}}}:bits:like:0"
+    redis("SET",key,"x"*20)
+    redis("DEL",bit)
+    assert "differences=1" in reconcile("-article",aid)
+    assert redis("GET",key)==b"x"*20
+    assert "differences=1" in reconcile("-article",aid,"-shard","0","-repair")
+    assert "differences=0" in reconcile("-article",aid)
+    assert redis("BITCOUNT",bit)==b"1"
+    before=sql("SELECT COUNT(*) FROM knowflow_test.notifications")
+    token=login(addr,"Alice")[0]
+    def write():
+        for i in range(10):
+            result=call(addr,"me/articles/"+aid+"/reactions/favorite","PUT",
+                        {"operation_id":"live%d"%i,"active":i%2==0},token)
+            assert result[0]==202, result[:2]
+    redis("DEL",key)
+    with ThreadPoolExecutor(2) as executor:
+        writes=executor.submit(write)
+        reconcile("-repair")
+        writes.result()
+    reconcile("-repair")
+    assert "differences=0" in reconcile()
+    assert sql("SELECT COUNT(*) FROM knowflow_test.notifications")==before
+    assert sql("SELECT COUNT(*) FROM knowflow_test.rebuild_runs WHERE status!='complete'")=="0"
+    print("PASS: drift detection, shard fix, missing counters, live writes, full rebuild and no notification replay")

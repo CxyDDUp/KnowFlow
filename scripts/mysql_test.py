@@ -160,7 +160,7 @@ def scenario(root):
         check_comments(a,b,sql)
         check_social(a,b,sql)
         check_reactions(a,b,env,sql,start,until,stop,broker)
-        check_counters(env,sql)
+        check_counters(env,sql,b)
         token, _ = login(a)
         stop(cache)
         assert call(b, "me", token=token)[0] == 503

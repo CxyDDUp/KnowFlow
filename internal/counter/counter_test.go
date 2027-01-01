@@ -87,6 +87,19 @@ func TestRedis(t *testing.T) {
 	if err != nil || got != v {
 		t.Fatal(got, v, err)
 	}
+	// A missing temporary key must leave every original untouched.
+	original := cache.key(key)
+	staged := original + ":stage:test"
+	if err := cache.R.Set(ctx, staged, "bad", time.Minute).Err(); err != nil {
+		t.Fatal(err)
+	}
+	nswapped, err := cutover.Run(ctx, cache.R, []string{original, staged, original + ":other", original + ":absent"}).Int()
+	if err != nil || nswapped != 0 {
+		t.Fatal(nswapped, err)
+	}
+	if after, err := cache.Read(ctx, key); err != nil || after != v {
+		t.Fatal(after, err)
+	}
 	const n = 1000
 	for _, hash := range []bool{true, false} {
 		cache.Hash = hash

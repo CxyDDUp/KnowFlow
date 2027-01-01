@@ -1,0 +1,12 @@
+CREATE TABLE rebuild_runs (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ operator_name VARCHAR(80) NOT NULL,
+ scope VARCHAR(128) NOT NULL,
+ started_at DATETIME(6) NOT NULL,
+ finished_at DATETIME(6),
+ watermark BIGINT NOT NULL,
+ last_article BIGINT NOT NULL DEFAULT 0,
+ checked BIGINT NOT NULL DEFAULT 0,
+ differences BIGINT NOT NULL DEFAULT 0,
+ status VARCHAR(24) NOT NULL
+) ENGINE=InnoDB;
