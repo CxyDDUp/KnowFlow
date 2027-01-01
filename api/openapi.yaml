@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.16.0
+  version: 0.18.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -174,6 +174,7 @@ paths:
                   minLength: 1
                   description: 去掉首尾空白后为 1 至 64 个 Unicode 码点
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '201':
           description: 创建成功，ID 为十进制字符串，时间按 UTC 输出
           headers:
@@ -306,6 +307,7 @@ paths:
                 username: {type: string}
                 password: {type: string, format: password}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {$ref: '#/components/responses/Tokens'}
         '401': {description: 用户名或密码错误}
         '503': {description: 认证服务不可用}
@@ -316,6 +318,7 @@ paths:
       parameters:
         - {name: X-KnowFlow-Refresh, in: header, required: true, schema: {type: string, enum: ['1']}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {$ref: '#/components/responses/Tokens'}
         '401': {description: 无效、过期或已复用}
         '403': {description: 缺少刷新请求头或跨站请求}
@@ -326,12 +329,14 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 用户资料}
         '404': {description: 用户不存在}
   /api/v1/me:
     get:
       security: [{Bearer: []}]
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 当前用户资料}
         '401': {description: 需要重新登录}
     patch:
@@ -349,16 +354,19 @@ paths:
                 avatar: {type: string, maxLength: 512}
                 bio: {type: string, maxLength: 500}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 更新后的资料}
         '400': {description: 资料不合法}
   /api/v1/me/sessions:
     get:
       security: [{Bearer: []}]
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 设备列表及最后活动时间}
     delete:
       security: [{Bearer: []}]
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '204': {description: 所有设备已退出}
   /api/v1/me/sessions/{device}:
     delete:
@@ -366,6 +374,7 @@ paths:
       parameters:
         - {name: device, in: path, required: true, description: 设备 ID 或 current, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '204': {description: 指定设备已退出}
   /api/v1/articles/{id}:
     parameters:
@@ -374,6 +383,7 @@ paths:
       parameters:
         - {name: X-Visit-ID, in: header, description: 同一次访问重试时沿用, schema: {type: string, maxLength: 80}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
   /api/v1/me/articles:
@@ -382,6 +392,7 @@ paths:
       parameters:
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
     post:
@@ -392,6 +403,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '201': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -401,6 +413,7 @@ paths:
     get:
       security: [{Bearer: []}]
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
     put:
@@ -411,6 +424,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -422,6 +436,7 @@ paths:
       parameters:
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
   /api/v1/me/articles/{id}/versions/{version}:
@@ -431,6 +446,7 @@ paths:
     get:
       security: [{Bearer: []}]
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
   /api/v1/me/preview:
@@ -442,6 +458,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/Preview'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -456,6 +473,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -470,6 +488,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -484,6 +503,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -498,6 +518,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ArticleCommand'}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 请求成功}
         '404': {description: 不存在或不可见}
         '409': {description: 草稿版本或操作冲突}
@@ -518,6 +539,7 @@ paths:
                 size: {type: integer}
                 sha256: {type: string, minLength: 64, maxLength: 64}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '201': {description: 返回 id、upload_url 和 path}
         '400': {description: 文件描述不合法}
         '503': {description: 存储暂不可用}
@@ -527,6 +549,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 校验通过}
         '400': {description: 校验失败}
         '409': {description: 正在校验或状态不允许校验}
@@ -536,6 +559,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 当前公开版本绑定的文件流}
         '404': {description: 资源不存在或不可见}
   /api/v1/me/media/{id}:
@@ -544,6 +568,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 本人已校验文件流}
         '404': {description: 资源不存在或不可见}
   /api/v1/articles/{id}/comments:
@@ -553,6 +578,7 @@ paths:
       parameters:
         - {name: after, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 返回 items、count 及可选 next}
         '404': {description: 文章不可见或游标不存在}
     post:
@@ -570,6 +596,7 @@ paths:
                 operation_id: {type: string, maxLength: 80}
                 reply_to: {type: string}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '201': {description: 返回评论 ID}
         '400': {description: 正文或操作 ID 不合法}
         '404': {description: 文章或回复目标不可见}
@@ -581,6 +608,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: comment, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '204': {description: 评论已删除}
         '403': {description: 仅允许删除本人的评论}
         '404': {description: 文章或评论不可见}
@@ -601,6 +629,7 @@ paths:
                 operation_id: {type: string, pattern: '^[a-zA-Z0-9_-]{1,80}$'}
                 active: {type: boolean}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '202': {description: 已受理，请按操作 ID 查询最终结果}
         '409': {description: 操作冲突}
         '503': {description: 暂未确认}
@@ -610,6 +639,7 @@ paths:
       parameters:
         - {name: operation_id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 本人操作状态}
         '404': {description: 操作不存在}
   /api/v1/me/favorites:
@@ -618,6 +648,7 @@ paths:
       parameters:
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 本人的收藏列表}
   /api/v1/me/articles/{id}/reactions:
     get:
@@ -625,6 +656,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 点赞与收藏统计}
         '404': {description: 文章不可见}
   /api/v1/articles/{id}/reactions:
@@ -632,6 +664,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 点赞与收藏统计}
         '404': {description: 文章不可见}
   /api/v1/users/{id}/followers:
@@ -640,6 +673,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/users/{id}/following:
     get:
@@ -647,6 +681,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/users/{id}/articles:
     get:
@@ -654,6 +689,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/me/following/articles:
     get:
@@ -661,6 +697,7 @@ paths:
       parameters:
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/me/notifications:
     get:
@@ -668,6 +705,7 @@ paths:
       parameters:
         - {name: before, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/me/following/{id}:
     put:
@@ -684,6 +722,7 @@ paths:
               properties:
                 active: {type: boolean}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 当前关系}
         '400': {description: 不可关注自己}
   /api/v1/me/notifications/{id}/read:
@@ -692,6 +731,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '204': {description: 标记已读}
   /api/v1/me/notifications/all/read:
     put:
@@ -706,12 +746,14 @@ paths:
               properties:
                 through: {type: string}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '204': {description: 标记指定边界及之前的消息已读}
   /api/v1/feed/latest:
     get:
       parameters:
         - {name: cursor, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 返回 items、as_of 及可选的 next}
         '400': {description: 游标错误或已过期}
   /api/v1/feed/hot:
@@ -719,6 +761,7 @@ paths:
       parameters:
         - {name: cursor, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 返回 items、as_of 及可选的 next}
         '400': {description: 游标错误或已过期}
   /api/v1/me/feed:
@@ -727,6 +770,7 @@ paths:
       parameters:
         - {name: cursor, in: query, schema: {type: string}}
       responses:
+        '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 返回 items、as_of 及可选的 next}
         '400': {description: 游标错误或已过期}
 components:
@@ -757,6 +801,18 @@ components:
     Bearer: {type: http, scheme: bearer, bearerFormat: JWT}
     Refresh: {type: apiKey, in: cookie, name: kf_refresh}
   responses:
+    Throttled:
+      description: 请求超过速率限制
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: {type: string, enum: [rate_limited]}
+              retry_after: {type: integer, minimum: 1}
     Tokens:
       description: 返回访问令牌，用 HttpOnly Cookie 设置刷新令牌
       content:

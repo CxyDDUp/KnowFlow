@@ -5,6 +5,7 @@ MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
 from counters_test import check_counters
 from feed_test import check_feed, check_hot
+from limits_test import check_limits
 from social_test import check_social
 from reactions_test import kafka, check_reactions
 from comments_test import check_comments
@@ -98,7 +99,7 @@ def scenario(root):
     key = root / "jwt.pem"
     sp.run(["openssl", "genrsa", "-out", key, "2048"], check=True, stderr=sp.PIPE)
     cache_socket = str(root / "redis.sock")
-    env.update(KNOWFLOW_EVENT_MODE="inline", KNOWFLOW_JWT_KEY=str(key), KNOWFLOW_REDIS_URL="unix://" + cache_socket,
+    env.update(KNOWFLOW_LOGIN_PER_MINUTE="100", KNOWFLOW_EVENT_MODE="inline", KNOWFLOW_JWT_KEY=str(key), KNOWFLOW_REDIS_URL="unix://" + cache_socket,
                KNOWFLOW_LOCAL_HTTP="1")
 
     def start_cache():
@@ -162,6 +163,7 @@ def scenario(root):
         check_social(a,b,sql)
         check_feed(env,sql,start,ready,stop,address)
         check_hot(env,root,start,ready,stop,address)
+        check_limits(env,start,ready,stop,address)
         check_reactions(a,b,env,sql,start,until,stop,broker)
         check_counters(env,sql,b)
         token, _ = login(a)

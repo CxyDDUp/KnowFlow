@@ -45,6 +45,9 @@ func (a *API) login(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	if !a.allow(c, "login", c.ClientIP()+"\x00"+strings.TrimSpace(in.Username), a.LoginQuota, false) {
+		return
+	}
 	uid, err := a.Accounts.Authenticate(ctx, in.Username, in.Password)
 	if failed(c, err) {
 		return

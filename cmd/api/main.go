@@ -27,6 +27,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/limit"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
 	"github.com/CxyDDUp/KnowFlow/internal/social"
@@ -135,7 +136,14 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 			return err
 		}
 		defer feedCache.Close()
-		api = &httpapi.API{Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
+		loginQuota := 10
+		if value := os.Getenv("KNOWFLOW_LOGIN_PER_MINUTE"); value != "" {
+			loginQuota, err = strconv.Atoi(value)
+			if err != nil || loginQuota < 1 || loginQuota > 180 {
+				return errors.New("invalid KNOWFLOW_LOGIN_PER_MINUTE")
+			}
+		}
+		api = &httpapi.API{Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
 			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,

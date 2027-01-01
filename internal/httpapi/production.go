@@ -16,12 +16,15 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/limit"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
 	"github.com/CxyDDUp/KnowFlow/internal/social"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Limits       *limit.Limiter
+	LoginQuota   int
 	Feeds        feed.Store
 	Counters     counter.Store
 	Social       social.Store
@@ -56,6 +59,7 @@ func (a *API) routes(r *gin.Engine) {
 			}
 		}
 	})
+	v.Use(a.protect)
 	v.POST("/users", a.register)
 	v.POST("/auth/login", a.login)
 	v.POST("/auth/refresh", a.refresh)
@@ -155,6 +159,19 @@ func (a *API) required(c *gin.Context) {
 	claims, err := a.Sessions.Authorize(c.Request.Context(), raw)
 	if failed(c, err) {
 		return
+	}
+	if c.Request.Method != "GET" {
+		path := c.FullPath()
+		switch {
+		case strings.Contains(path, "/reactions/"), strings.Contains(path, "/comments"), strings.Contains(path, "/following/"):
+			if !a.allow(c, "interact", claims.Subject, 120, false) {
+				return
+			}
+		case strings.HasSuffix(path, "/ask"):
+			if !a.allow(c, "ask", claims.Subject, 10, false) {
+				return
+			}
+		}
 	}
 	c.Set("claims", claims)
 	c.Next()
