@@ -12,6 +12,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/comment"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
+	"github.com/CxyDDUp/KnowFlow/internal/feed"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
@@ -21,6 +22,7 @@ import (
 )
 
 type API struct {
+	Feeds        feed.Store
 	Counters     counter.Store
 	Social       social.Store
 	Reactions    reaction.Store
@@ -55,6 +57,9 @@ func (a *API) routes(r *gin.Engine) {
 	a.commentRoutes(v)
 	a.reactionRoutes(v, me)
 	a.socialRoutes(v, me)
+	v.GET("/feed/latest", a.feed("latest"))
+	v.GET("/feed/hot", a.feed("hot"))
+	me.GET("/feed", a.feed("following"))
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/CxyDDUp/KnowFlow/internal/distribution"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/requestid"
 	"os"
 	"time"
@@ -32,7 +33,14 @@ func Append(ctx context.Context, tx *sql.Tx, e Event) error {
 		return err
 	}
 	if os.Getenv("KNOWFLOW_EVENT_MODE") == "inline" {
-		return Notify(ctx, tx, data)
+		if err = Notify(ctx, tx, data); err != nil {
+			return err
+		}
+		config, err := distribution.Load()
+		if err != nil {
+			return err
+		}
+		return config.Project(ctx, tx, data)
 	}
 	return nil
 }

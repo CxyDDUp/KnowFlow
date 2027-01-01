@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
+	"github.com/CxyDDUp/KnowFlow/internal/distribution"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"log/slog"
 	"os"
@@ -52,10 +53,18 @@ func run() error {
 		consumer.Group = "counts"
 		consumer.Handle = counter.Store{DB: db.SQL, Cache: cache}.Project
 	}
+	if *role == "feed" || *group == "feed" {
+		config, err := distribution.Load()
+		if err != nil {
+			return err
+		}
+		consumer.Group = "feed"
+		consumer.Handle = config.Project
+	}
 	switch *role {
 	case "redrive":
 		return redrive(ctx, consumer, *group, *operator, *partition, *offset)
-	case "notifications", "counts":
+	case "notifications", "counts", "feed":
 		return consumer.Run(ctx, os.Getenv("KNOWFLOW_KAFKA_BROKERS"))
 	case "inspect":
 		var pending, dead int64

@@ -4,6 +4,7 @@ Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
 from counters_test import check_counters
+from feed_test import check_feed
 from social_test import check_social
 from reactions_test import kafka, check_reactions
 from comments_test import check_comments
@@ -159,6 +160,7 @@ def scenario(root):
         check_media(a, b, sql, env)
         check_comments(a,b,sql)
         check_social(a,b,sql)
+        check_feed(env,sql,start,ready,stop,address)
         check_reactions(a,b,env,sql,start,until,stop,broker)
         check_counters(env,sql,b)
         token, _ = login(a)

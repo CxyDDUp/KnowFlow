@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.14.0
+  version: 0.16.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -707,6 +707,28 @@ paths:
                 through: {type: string}
       responses:
         '204': {description: 标记指定边界及之前的消息已读}
+  /api/v1/feed/latest:
+    get:
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 返回 items、as_of 及可选的 next}
+        '400': {description: 游标错误或已过期}
+  /api/v1/feed/hot:
+    get:
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 返回 items、as_of 及可选的 next}
+        '400': {description: 游标错误或已过期}
+  /api/v1/me/feed:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 返回 items、as_of 及可选的 next}
+        '400': {description: 游标错误或已过期}
 components:
   schemas:
     Preview:

@@ -19,6 +19,8 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/comment"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
+	"github.com/CxyDDUp/KnowFlow/internal/distribution"
+	"github.com/CxyDDUp/KnowFlow/internal/feed"
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
@@ -123,7 +125,12 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 			return err
 		}
 		defer cache.R.Close()
-		api = &httpapi.API{Counters: counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
+		distributionConfig, err := distribution.Load()
+		if err != nil {
+			return err
+		}
+		api = &httpapi.API{Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig},
+			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,
 			Comments:  comment.Store{DB: pool.SQL, IDs: ids},
