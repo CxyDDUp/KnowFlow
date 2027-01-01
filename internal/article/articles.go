@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"github.com/go-sql-driver/mysql"
 )
@@ -175,6 +176,27 @@ func (s Store) Apply(ctx context.Context, uid, id, action string, in Command) (R
 		data = []byte("{}")
 	default:
 		return Result{}, Invalid
+	}
+	if action != "withdraw" {
+		var content Content
+		if err = json.Unmarshal(data, &content); err != nil {
+			return Result{}, err
+		}
+		rendered, err := Render(content.Markdown)
+		if err != nil {
+			return Result{}, err
+		}
+		refs, err := media.References(rendered, content.Cover)
+		if err != nil {
+			return Result{}, err
+		}
+		var version int64
+		if published != nil {
+			version = r.Version
+		}
+		if err = media.Bind(ctx, tx, id, uid, version, refs, action == "delete"); err != nil {
+			return Result{}, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE articles SET draft=?,revision=?,version=?,state=?,saved_at=?,
  published_at=COALESCE(?,published_at) WHERE id=?`, data, r.Revision, r.Version, r.State, r.SavedAt, published, id)

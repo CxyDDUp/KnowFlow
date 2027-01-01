@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from media_test import start_minio, check_media
 from articles_test import check_articles
 from accounts_test import call, check_accounts, login, password
 import concurrent.futures
@@ -112,6 +113,7 @@ def scenario(root):
         assert proc.wait(timeout=25) == 0
 
     try:
+        start_minio(root, env, start, address, until)
         cache = start_cache()
         db = start_db()
         sql("CREATE DATABASE knowflow_test")
@@ -144,9 +146,11 @@ def scenario(root):
         assert results.count(201) == 1 and results.count(409) == 99, results
         assert sql("SELECT COUNT(*) FROM knowflow_test.users WHERE username='race'") == "1"
         created = sql("SELECT created_at FROM knowflow_test.users WHERE username='alice'")
-        assert datetime.datetime.fromisoformat(created).replace(tzinfo=datetime.timezone.utc) == datetime.datetime.fromisoformat(user["created_at"].replace("Z", "+00:00"))
+        fmt = "%Y-%m-%dT%H:%M:%S" + (".%f" if "." in user["created_at"] else "") + "Z"
+        assert datetime.datetime.fromisoformat(created) == datetime.datetime.strptime(user["created_at"], fmt)
         check_accounts(a, b, sql, register)
         check_articles(a, b, sql)
+        check_media(a, b, sql, env)
         token, _ = login(a)
         stop(cache)
         assert call(b, "me", token=token)[0] == 503

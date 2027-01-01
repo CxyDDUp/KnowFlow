@@ -29,11 +29,12 @@ go run ./cmd/api
 
 迁移按文件名顺序运行。新增结构时添加独立的单条 SQL 文件，保留旧文件和哈希。迁移前备份数据库，在隔离库中演练恢复。遇到 dirty 状态时停止发布，核实失败原因，用备份恢复并重新迁移。API 检查版本后才监听，临时连接错误最多尝试 5 次，运行中断线不会切换到内存。演示参数只在显式选择 memory 时支持。
 
-M06 同名注册直接依靠唯一键仲裁，查名不预留用户名。测试需要 redis-server 7.4+、OpenSSL 和本地 MySQL 8.4 的 mysqld 和 mysql，可用 MYSQL_BIN 指定可执行文件目录。脚本只操作自己新建的临时目录，数据库不监听 TCP。
+M06 同名注册直接依靠唯一键仲裁，查名不预留用户名。测试需要 minio、redis-server 7.4+、OpenSSL 和本地 MySQL 8.4 的 mysqld 和 mysql，可用 MYSQL_BIN 指定可执行文件目录。脚本只操作自己新建的临时目录，数据库不监听 TCP。
 
 ```sh
 go build -o bin/api ./cmd/api
 go build -o bin/migrate ./cmd/migrate
+go build -o bin/media ./cmd/media
 python3 scripts/mysql_test.py
 ```
 
@@ -88,3 +89,14 @@ M05 复盘见 [Issue #11](https://github.com/CxyDDUp/KnowFlow/issues/11)。入�
 | POST /me/articles/{id}/delete | 先撤回已发布文章，再传 operation_id、revision 和 confirm 为 true |
 
 content 字段为 title、markdown、tags 字符串数组和可选的 cover。发布时标题为 1–120 字，正文非空且至多 1 MiB，标签至多 5 个。渲染使用返回的 html。两个 API 实例的并发发布和 Outbox 回滚测试由 scripts/mysql_test.py 执行。
+
+## M09 私有文件
+
+本地先生成独立的 KNOWFLOW_OBJECT_ACCESS 和 KNOWFLOW_OBJECT_SECRET，后者至少 16 个随机字符。设置 KNOWFLOW_OBJECT_STORE=minio、KNOWFLOW_OBJECT_ENDPOINT=http://127.0.0.1:9000 和 KNOWFLOW_OBJECT_BUCKET=knowflow。运行 docker compose --profile objects up -d minio，待服务可用后运行 go run ./cmd/media init 创建私有桶，再启动 API。也可使用已安装的 minio server。省略存储配置时文件操作返回 503。
+
+阿里云使用 KNOWFLOW_OBJECT_STORE=oss，另设 KNOWFLOW_OBJECT_REGION 和 HTTPS 地区端点，预建私有桶，限制授权到 stage/ 和 verified/ 前缀。浏览器直传需为 Web 来源配置 PUT 和 Content-Type 的 CORS 权限。生产环境限制临时上传大小与存储配额。签名地址仅短时有效，禁止写入日志或正文。
+
+1. 先创建草稿。向 /api/v1/me/articles/{id}/uploads POST mime、size 字节数和 sha256 十六进制摘要。
+2. 5 分钟内向返回的 upload_url PUT 原文件，设置声明的 Content-Type。完成后 POST /api/v1/me/media/{id}/complete。失败时单文件重试，内容有变化时申请新地址。
+3. 图片上限 10 MiB、1600 万像素和单边 16384，格式支持 JPEG、PNG 和 WebP。MP4 上限 200 MiB，验证容器边界和视频轨道，不做转码。正文插入 ![图](/api/v1/media/123) 或 [视频](/api/v1/media/456)，封面可填返回的图片 path。单篇至多 100 个托管资源。私有预览从 /api/v1/me/media/{id} 携带访问令牌获取。
+4. 定期运行 go run ./cmd/media cleanup。每次复查最多 200 项，清理满 24 小时的暂存对象和无引用文件。版本 0 保护草稿，历史发布版本的引用一直保留至文章确认删除。

@@ -11,11 +11,13 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/article"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
+	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Media        media.Store
 	Articles     article.Store
 	Accounts     account.Accounts
 	Sessions     *account.Sessions
@@ -25,7 +27,12 @@ type API struct {
 func (a *API) routes(r *gin.Engine) {
 	v := r.Group("/api/v1")
 	v.Use(func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 4*time.Second)
+		budget := 4 * time.Second
+		if strings.Contains(c.FullPath(), "/media/:id") {
+			budget = 3 * time.Minute
+			_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(budget))
+		}
+		ctx, cancel := context.WithTimeout(c.Request.Context(), budget)
 		defer cancel()
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
@@ -36,6 +43,7 @@ func (a *API) routes(r *gin.Engine) {
 	v.GET("/users/:id", a.profile)
 	me := v.Group("/me", a.required)
 	a.articleRoutes(v, me)
+	a.mediaRoutes(v, me)
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)
@@ -51,6 +59,12 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, media.Invalid):
+		reject(c, 400, "invalid_media")
+	case errors.Is(err, media.Busy):
+		reject(c, 409, "media_busy")
+	case errors.Is(err, media.Unavailable):
+		reject(c, 503, "media_unavailable")
 	case errors.Is(err, article.Invalid):
 		reject(c, 400, "invalid_article")
 	case errors.Is(err, article.Conflict):

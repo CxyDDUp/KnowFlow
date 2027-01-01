@@ -20,6 +20,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
+	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
@@ -93,7 +94,11 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		api = &httpapi.API{Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+		objects, err := media.Open()
+		if err != nil {
+			return err
+		}
+		api = &httpapi.API{Media: media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:

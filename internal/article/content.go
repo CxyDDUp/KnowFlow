@@ -39,7 +39,7 @@ func (d *Content) validate(publish bool) error {
 		}
 		d.Tags[i] = t
 	}
-	if d.Cover != "" {
+	if d.Cover != "" && !strings.HasPrefix(d.Cover, "/api/v1/media/") {
 		u, err := url.Parse(d.Cover)
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(d.Cover) > 1024 {
 			return Invalid
