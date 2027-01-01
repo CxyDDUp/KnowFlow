@@ -194,7 +194,7 @@ func (h handlers) availability(c *gin.Context) {
 
 	case ctx.Err() != nil,
 		errors.Is(err, context.Canceled),
-		errors.Is(err, context.DeadlineExceeded):
+		errors.Is(err, context.DeadlineExceeded), errors.Is(err, identity.ErrUnavailable):
 
 		c.JSON(
 			http.StatusServiceUnavailable,

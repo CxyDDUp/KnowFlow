@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // UserRepository describes the two operations needed by Service.
@@ -30,12 +31,12 @@ func (s *Service) UsernameAvailable(ctx context.Context, name string) (bool, err
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return false, ErrInvalidUsername
+	name, err := Username(name)
+	if err != nil {
+		return false, err
 	}
 
-	_, err := s.repo.GetByUsername(ctx, name)
+	_, err = s.repo.GetByUsername(ctx, name)
 	switch {
 	case err == nil:
 		return false, nil
@@ -46,50 +47,28 @@ func (s *Service) UsernameAvailable(ctx context.Context, name string) (bool, err
 	}
 }
 
-// // Register creates a username only. Credentials are outside this exercise.
-// func (s *Service) Register(ctx context.Context, name string) (User, error) {
+var ErrUnavailable = errors.New("identity storage unavailable")
 
-// 	// 1. 清除用户名首尾空白
-// 	name = strings.TrimSpace(name)
+// Username preserves case and distinct Unicode sequences in both stores.
+func Username(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > 64 {
+		return "", ErrInvalidUsername
+	}
+	return name, nil
+}
 
-// 	// 2. 检查用户名是否合法
-// 	if name == "" {
-// 		return User{}, ErrInvalidUsername
-// 	}
-
-// 	// 3. 调用仓库 Create 方法
-// 	user, err := s.repo.Create(ctx, name)
-
-// 	// 4. 包装错误并返回
-// 	if err != nil {
-// 		return User{}, fmt.Errorf("create user: %w", err)
-// 	}
-
-//		// 5. 返回创建成功的用户
-//		return user, nil
-//	}
-func (s *Service) Register(
-	ctx context.Context,
-	name string,
-) (User, error) {
-
+func (s *Service) Register(ctx context.Context, name string) (User, error) {
 	if err := ctx.Err(); err != nil {
 		return User{}, err
 	}
-
-	name = strings.TrimSpace(name)
-
-	if name == "" {
-		return User{}, ErrInvalidUsername
-	}
-
-	user, err := s.repo.Create(ctx, name)
-
+	name, err := Username(name)
 	if err != nil {
-		return User{}, fmt.Errorf(
-			"create user: %w", err,
-		)
+		return User{}, err
 	}
-
+	user, err := s.repo.Create(ctx, name)
+	if err != nil {
+		return User{}, fmt.Errorf("create user: %w", err)
+	}
 	return user, nil
 }

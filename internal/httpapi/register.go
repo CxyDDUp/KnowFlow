@@ -194,7 +194,7 @@ func (h handlers) register(c *gin.Context) {
 		)
 
 	case errors.Is(err, context.Canceled),
-		errors.Is(err, context.DeadlineExceeded):
+		errors.Is(err, context.DeadlineExceeded), errors.Is(err, identity.ErrUnavailable):
 
 		c.JSON(
 			http.StatusServiceUnavailable,

@@ -1,0 +1,179 @@
+"""End-to-end tests against a private, disposable MySQL 8.4 data directory.
+
+Run from the repository root after building bin/{migrate,api}.
+MYSQL_BIN may name the bin directory of a non-default MySQL installation.
+"""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import datetime
+import shutil
+import socket
+import subprocess as sp
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+tools = Path(os.getenv("MYSQL_BIN", str(Path(shutil.which("mysqld") or
+                    "/opt/homebrew/opt/mysql@8.4/bin/mysqld").parent)))
+
+
+def until(fn, timeout=20):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            if fn():
+                return
+        except (OSError, sp.CalledProcessError):
+            pass
+        time.sleep(.1)
+    raise AssertionError("timeout waiting for " + str(fn))
+
+
+def address():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return "127.0.0.1:%d" % s.getsockname()[1]
+
+
+def request(addr, path, body=None):
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
+    req = urllib.request.Request("http://" + addr + path, data=data,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        response = urllib.request.urlopen(req, timeout=4)
+    except urllib.error.HTTPError as exc:
+        response = exc
+    with response:
+        assert response.headers["X-Request-ID"]
+        return response.status, json.load(response)
+
+
+def register(addr, name):
+    return request(addr, "/api/v1/users", {"username": name})
+
+
+def lookup(addr, name):
+    return request(addr, "/api/v1/usernames/availability?username=" + urllib.parse.quote(name))
+
+
+def scenario(root):
+    sock = str(root / "db.sock")
+    args = [tools / "mysqld", "--no-defaults", "--datadir=" + str(root / "data"),
+            "--mysqlx=OFF", "--skip-networking", "--socket=" + sock,
+            "--pid-file=" + str(root / "db.pid"), "--log-error=" + str(root / "db.log")]
+    sqlargs = [tools / "mysql", "--no-defaults", "--socket=" + sock, "-uroot", "-NBe"]
+    sp.run(args + ["--initialize-insecure"], check=True, timeout=90)
+    processes = []
+
+    def sql(q):
+        return sp.check_output(sqlargs + [q], stderr=sp.PIPE, text=True, timeout=5).strip()
+
+    def start(cmd, env=None):
+        proc = sp.Popen(cmd, env=env, stdout=sp.DEVNULL)
+        processes.append(proc)
+        return proc
+
+    def start_db():
+        db = start(args)
+        until(lambda: sql("SELECT 1") == "1")
+        return db
+
+    a, b = address(), address()
+    env = {**os.environ, "KNOWFLOW_HTTP_ADDR": a, "GIN_MODE": "release",
+           "KNOWFLOW_DRAIN_DELAY": "0s", "KNOWFLOW_STORE": "mysql",
+           "KNOWFLOW_MYSQL_DSN": "root@unix(" + sock + ")/knowflow_test"}
+
+    def migrate():
+        sp.run(["bin/migrate"], env=env, check=True, timeout=30)
+
+    def ready(addr):
+        until(lambda: request(addr, "/readyz")[0] == 200)
+
+    def stop(proc):
+        proc.terminate()
+        assert proc.wait(timeout=25) == 0
+
+    try:
+        db = start_db()
+        sql("CREATE DATABASE knowflow_test")
+        assert sp.run(["bin/api"], env=env, timeout=15).returncode == 1
+        migrate()
+        migrate()
+        assert sql("SELECT count(*) FROM knowflow_test.schema_migrations WHERE dirty=1") == "0"
+        api = start(["bin/api"], env)
+        ready(a)
+        status, user = register(a, " alice ")
+        assert status == 201 and user["username"] == "alice"
+        assert isinstance(user["id"], str) and user["created_at"].endswith("Z")
+        assert register(a, "Alice")[0] == 201
+        for name in ["文", "文"*64, "é", "e\u0301", "🦊"*64]:
+            assert register(a, name)[0] == 201
+            assert lookup(a, name) == (200, {"available": False})
+        for name in ["文"*65, "  "]:
+            assert register(a, name)[0] == lookup(a, name)[0] == 400
+        stop(api)
+        migrate()
+        api = start(["bin/api"], env)
+        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b})
+        ready(a)
+        ready(b)
+        assert lookup(a, "alice") == (200, {"available": False})
+        assert register(b, " alice ")[0] == 409
+        assert sql("SELECT id FROM knowflow_test.users WHERE username='alice'") == user["id"]
+        with concurrent.futures.ThreadPoolExecutor(100) as executor:
+            results = list(executor.map(lambda i: register([a,b][i%2], "race")[0], range(100)))
+        assert results.count(201) == 1 and results.count(409) == 99, results
+        assert sql("SELECT COUNT(*) FROM knowflow_test.users WHERE username='race'") == "1"
+        created = sql("SELECT created_at FROM knowflow_test.users WHERE username='alice'")
+        assert datetime.datetime.fromisoformat(created).replace(tzinfo=datetime.timezone.utc) == datetime.datetime.fromisoformat(user["created_at"].replace("Z", "+00:00"))
+        dump = sp.check_output([tools / "mysqldump", "--no-defaults", "--socket=" + sock,
+                                "-uroot", "--single-transaction", "--set-gtid-purged=OFF", "knowflow_test"])
+        sql("CREATE DATABASE restored")
+        sp.run([tools / "mysql", "--no-defaults", "--socket=" + sock, "-uroot", "restored"],
+               input=dump, check=True)
+        assert sql("SELECT COUNT(*) FROM restored.users") == sql("SELECT COUNT(*) FROM knowflow_test.users")
+        sql("UPDATE restored.schema_migrations SET dirty=1")
+        invalid = {**env, "KNOWFLOW_MYSQL_DSN": env["KNOWFLOW_MYSQL_DSN"].replace("/knowflow_test", "/restored"), "KNOWFLOW_HTTP_ADDR": address()}
+        assert sp.run(["bin/api"], env=invalid, timeout=10).returncode == 1
+        print("PASS: UTC precision, backup/restore, dirty schema rejected")
+        print("PASS: migrations, restart, Unicode, 2 instances, 100 writes, 1 created")
+        stop(api2)
+        stop(db)
+        assert request(a, "/livez")[0] == 200 and request(a, "/readyz")[0] == 503
+        assert lookup(a, "alice")[0] == register(a, "offline")[0] == 503
+        assert sp.run(["bin/api"], env={**env, "KNOWFLOW_HTTP_ADDR": b},
+                      timeout=14).returncode == 1
+        api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b})
+        time.sleep(.3)
+        db = start_db()
+        ready(a)
+        ready(b)
+        assert api.poll() is None and lookup(a, "alice") == (200, {"available": False})
+        assert register(a, "offline")[0] == 201
+        print("PASS: bounded startup, outage, same-process recovery, read and write")
+        stop(api)
+        stop(api2)
+    finally:
+        for proc in reversed(processes):
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=20)
+                except sp.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="kf-", dir="/tmp") as folder:
+        try:
+            scenario(Path(folder))
+        except Exception:
+            log = Path(folder) / "db.log"
+            if log.exists():
+                print(log.read_text()[-1400:])
+            raise

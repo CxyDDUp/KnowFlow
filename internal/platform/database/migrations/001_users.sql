@@ -1,0 +1,8 @@
+CREATE TABLE users (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    CONSTRAINT uq_users_username UNIQUE (username),
+    CONSTRAINT chk_username CHECK (CHAR_LENGTH(username) BETWEEN 1 AND 64)
+) ENGINE=InnoDB;

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
@@ -40,14 +43,38 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 	stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	users := identity.NewService(identity.NewStore())
+	var repo identity.UserRepository
+	ready := func(ctx context.Context) error { return ctx.Err() }
+	switch cfg.Store {
+	case "memory":
+		repo = identity.NewStore()
+	case "mysql":
+		if demoUser != "" {
+			return errors.New("-demo-user requires KNOWFLOW_STORE=memory")
+		}
+		pool, err := database.Open(stopCtx, cfg.MySQLDSN)
+		if err != nil {
+			return err
+		}
+		defer pool.SQL.Close()
+		checkCtx, cancel := context.WithTimeout(stopCtx, 3*time.Second)
+		err = database.Verify(checkCtx, pool.SQL)
+		cancel()
+		if err != nil {
+			return database.ErrSchema
+		}
+		repo = mysqlrepo.Users{DB: pool.ORM}
+		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
+	default:
+		return errors.New("unsupported storage mode")
+	}
+	users := identity.NewService(repo)
 	if demoUser != "" {
 		if _, err := users.Register(stopCtx, demoUser); err != nil {
 			return errors.New("demo user registration failed")
 		}
 	}
 
-	ready := func(ctx context.Context) error { return ctx.Err() }
 	router, err := httpapi.NewRouterWithLogger(users, ready, logger)
 	if err != nil {
 		return err

@@ -18,6 +18,7 @@ func env(values map[string]string) config.Lookup {
 func TestConfigDefaults(t *testing.T) {
 	got, err := config.Load(env(nil))
 	want := config.Config{
+		Store:             "mysql",
 		Addr:              "127.0.0.1:8080",
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       5 * time.Second,
@@ -42,6 +43,7 @@ func TestConfigOverrides(t *testing.T) {
 		"KNOWFLOW_SHUTDOWN_TIMEOUT":    "12s",
 	}))
 	want := config.Config{
+		Store:             "mysql",
 		Addr:              "[::1]:9090",
 		ReadHeaderTimeout: 800 * time.Millisecond,
 		ReadTimeout:       2500 * time.Millisecond,
@@ -82,5 +84,17 @@ func TestConfigZeroDelayAndEqualBudgets(t *testing.T) {
 	}))
 	if err != nil || cfg.DrainDelay != 0 || cfg.Addr != "127.0.0.1:65535" || cfg.ReadHeaderTimeout != cfg.ReadTimeout {
 		t.Fatalf("valid boundary rejected: %+v, %v", cfg, err)
+	}
+}
+
+func TestStorageMode(t *testing.T) {
+	cfg, err := config.Load(env(map[string]string{"KNOWFLOW_STORE": "memory", "KNOWFLOW_MYSQL_DSN": "private"}))
+	if err != nil || cfg.Store != "memory" || cfg.MySQLDSN != "" {
+		t.Fatal("memory must ignore DSN")
+	}
+	for _, bad := range []string{"", "auto", "typo"} {
+		if _, err := config.Load(env(map[string]string{"KNOWFLOW_STORE": bad})); err == nil {
+			t.Fatal("invalid store accepted")
+		}
 	}
 }

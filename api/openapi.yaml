@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.4.0
-  description: 本地内存版的存活检查、就绪检查、用户名查询与注册。进程重启后数据清空。
+  version: 0.5.0
+  description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
     description: 默认本地地址，启动时可用 KNOWFLOW_HTTP_ADDR 修改
@@ -74,7 +74,7 @@ paths:
       parameters:
         - in: query
           name: username
-          description: 只传一次。去除首尾空白后不能为空，区分大小写。
+          description: 只传一次。去除首尾空白后为 1 至 64 个 Unicode 码点，区分大小写。
           required: true
           schema:
             type: string
@@ -102,7 +102,7 @@ paths:
                 taken:
                   value: {available: false}
         '400':
-          description: 用户名缺失、重复传入或为空白
+          description: 用户名缺失、重复传入、为空白或过长
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -134,7 +134,7 @@ paths:
                   error: {type: string, enum: [internal_error]}
               example: {error: internal_error}
         '503':
-          description: 实例正在停止接收业务请求、查询超时或被取消，且连接仍允许写回响应
+          description: 存储不可用、实例正在停止接收业务请求、查询超时或被取消，且连接仍允许写回响应
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -152,7 +152,7 @@ paths:
   /api/v1/users:
     post:
       operationId: registerUser
-      summary: 在当前内存仓库注册一个用户名
+      summary: 注册一个用户名
       description: >-
         仅创建用户名记录，不设置密码、不发令牌。请求体上限 4096 字节，包含空白。
         只允许一个 JSON 对象，字段名区分大小写，不接受重复字段或未声明的字段。
@@ -170,7 +170,7 @@ paths:
                 username:
                   type: string
                   minLength: 1
-                  description: 去掉首尾空白后不能为空
+                  description: 去掉首尾空白后为 1 至 64 个 Unicode 码点
             example: {username: alice}
       responses:
         '201':
@@ -276,7 +276,7 @@ paths:
                   error: {type: string, enum: [internal_error]}
               example: {error: internal_error}
         '503':
-          description: 实例正在停止接收业务请求、调用取消或超时。客户端断开时可能无法收到响应
+          description: 存储不可用、实例正在停止接收业务请求、调用取消或超时。客户端断开时可能无法收到响应
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

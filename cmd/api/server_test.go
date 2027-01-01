@@ -28,6 +28,7 @@ func testConfig(t *testing.T) config.Config {
 		t.Fatal(err)
 	}
 	// 仅测试向系统申请临时端口。正式配置要求端口非零。
+	cfg.Store = "memory"
 	cfg.Addr = "127.0.0.1:0"
 	return cfg
 }

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strings"
+
 	"sync"
 	"time"
 )
@@ -98,10 +98,9 @@ func (s *Store) Create(
 	}
 
 	// 2. 校验用户名
-	name = strings.TrimSpace(name)
-
-	if name == "" {
-		return User{}, ErrInvalidUsername
+	name, validErr := Username(name)
+	if validErr != nil {
+		return User{}, validErr
 	}
 
 	// 3. 获取写锁
@@ -183,9 +182,9 @@ func (s *Store) GetByUsername(ctx context.Context, name string) (User, error) {
 	if err := ctx.Err(); err != nil {
 		return User{}, err
 	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return User{}, ErrInvalidUsername
+	name, validErr := Username(name)
+	if validErr != nil {
+		return User{}, validErr
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -211,10 +210,9 @@ func (s *Store) Rename(id uint64, name string) (User, error) {
 		return User{}, err
 	}
 	// 2. 检查 name 是否有效（非空、非重复）。
-	name = strings.TrimSpace(name)
-	// 2.1 name 不能为空
-	if name == "" {
-		return User{}, ErrInvalidUsername
+	name, err = Username(name)
+	if err != nil {
+		return User{}, err
 	}
 	// 2.2 name 不能重复
 	if u.Username == name {

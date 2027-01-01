@@ -10,6 +10,8 @@ import (
 type Lookup func(string) (string, bool)
 
 type Config struct {
+	Store             string
+	MySQLDSN          string
 	Addr              string
 	ReadHeaderTimeout time.Duration
 	ReadTimeout       time.Duration
@@ -158,5 +160,16 @@ func Load(
 		)
 	}
 
+	cfg.Store, ok = lookup("KNOWFLOW_STORE")
+	if !ok {
+		cfg.Store = "mysql"
+	}
+	switch cfg.Store {
+	case "mysql":
+		cfg.MySQLDSN, _ = lookup("KNOWFLOW_MYSQL_DSN")
+	case "memory":
+	default:
+		return Config{}, errors.New("KNOWFLOW_STORE must be mysql or memory")
+	}
 	return cfg, nil
 }
