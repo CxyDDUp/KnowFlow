@@ -17,6 +17,7 @@ import (
 
 	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/article"
+	"github.com/CxyDDUp/KnowFlow/internal/comment"
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
@@ -98,7 +99,8 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		api = &httpapi.API{Media: media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+		api = &httpapi.API{Comments: comment.Store{DB: pool.SQL, IDs: ids},
+			Media: media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:

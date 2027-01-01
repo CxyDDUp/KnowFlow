@@ -10,6 +10,7 @@ import (
 
 	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/article"
+	"github.com/CxyDDUp/KnowFlow/internal/comment"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
@@ -17,6 +18,7 @@ import (
 )
 
 type API struct {
+	Comments     comment.Store
 	Media        media.Store
 	Articles     article.Store
 	Accounts     account.Accounts
@@ -44,6 +46,7 @@ func (a *API) routes(r *gin.Engine) {
 	me := v.Group("/me", a.required)
 	a.articleRoutes(v, me)
 	a.mediaRoutes(v, me)
+	a.commentRoutes(v)
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)
@@ -59,6 +62,12 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, comment.Invalid):
+		reject(c, 400, "invalid_comment")
+	case errors.Is(err, comment.Conflict):
+		reject(c, 409, "operation_conflict")
+	case errors.Is(err, comment.Forbidden):
+		reject(c, 403, "forbidden")
 	case errors.Is(err, media.Invalid):
 		reject(c, 400, "invalid_media")
 	case errors.Is(err, media.Busy):

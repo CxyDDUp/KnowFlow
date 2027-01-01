@@ -100,3 +100,9 @@ content 字段为 title、markdown、tags 字符串数组和可选的 cover。�
 2. 5 分钟内向返回的 upload_url PUT 原文件，设置声明的 Content-Type。完成后 POST /api/v1/me/media/{id}/complete。失败时单文件重试，内容有变化时申请新地址。
 3. 图片上限 10 MiB、1600 万像素和单边 16384，格式支持 JPEG、PNG 和 WebP。MP4 上限 200 MiB，验证容器边界和视频轨道，不做转码。正文插入 ![图](/api/v1/media/123) 或 [视频](/api/v1/media/456)，封面可填返回的图片 path。单篇至多 100 个托管资源。私有预览从 /api/v1/me/media/{id} 携带访问令牌获取。
 4. 定期运行 go run ./cmd/media cleanup。每次复查最多 200 项，清理满 24 小时的暂存对象和无引用文件。版本 0 保护草稿，历史发布版本的引用一直保留至文章确认删除。
+
+## M10 评论
+
+GET /api/v1/articles/{id}/comments 按创建时间和 ID 升序返回 items、可见评论及回复总数 count。每页 20 条，把 next 作为下一页的 after。对同一路径携带访问令牌 POST operation_id、纯文本 body（去空白后 1–2000 字）及可选的 reply_to。回复沿用原 root_id，reply_user 指明被回复用户。返回 201 和评论 ID，重复操作复用结果。
+
+DELETE /api/v1/articles/{id}/comments/{comment} 仅限本人。仍有回复的评论保留已删除占位且不计数。文章撤回时读写均返回 404。创建和删除事件与评论同事务入库，事件只含路由所需的 ID，正文按文章当前状态读取。

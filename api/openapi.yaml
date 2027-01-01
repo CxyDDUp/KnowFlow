@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.9.0
+  version: 0.10.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -544,6 +544,44 @@ paths:
       responses:
         '200': {description: 本人已校验文件流}
         '404': {description: 资源不存在或不可见}
+  /api/v1/articles/{id}/comments:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      parameters:
+        - {name: after, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 返回 items、count 及可选 next}
+        '404': {description: 文章不可见或游标不存在}
+    post:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation_id, body]
+              additionalProperties: false
+              properties:
+                body: {type: string, minLength: 1, maxLength: 2000}
+                operation_id: {type: string, maxLength: 80}
+                reply_to: {type: string}
+      responses:
+        '201': {description: 返回评论 ID}
+        '400': {description: 正文或操作 ID 不合法}
+        '404': {description: 文章或回复目标不可见}
+        '409': {description: 已用相同操作 ID 提交其他内容}
+  /api/v1/articles/{id}/comments/{comment}:
+    delete:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: comment, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: 评论已删除}
+        '403': {description: 仅允许删除本人的评论}
+        '404': {description: 文章或评论不可见}
 components:
   schemas:
     Preview:

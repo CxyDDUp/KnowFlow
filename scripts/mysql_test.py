@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from comments_test import check_comments
 from media_test import start_minio, check_media
 from articles_test import check_articles
 from accounts_test import call, check_accounts, login, password
@@ -151,6 +152,7 @@ def scenario(root):
         check_accounts(a, b, sql, register)
         check_articles(a, b, sql)
         check_media(a, b, sql, env)
+        check_comments(a,b,sql)
         token, _ = login(a)
         stop(cache)
         assert call(b, "me", token=token)[0] == 503

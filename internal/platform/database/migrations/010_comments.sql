@@ -1,0 +1,21 @@
+CREATE TABLE comments (
+ id BIGINT PRIMARY KEY,
+ article_id BIGINT NOT NULL,
+ author_id BIGINT UNSIGNED NOT NULL,
+ operation_id VARBINARY(80) NOT NULL,
+ digest BINARY(32) NOT NULL,
+ root_id BIGINT NULL,
+ reply_to BIGINT NULL,
+ reply_user BIGINT UNSIGNED NULL,
+ body TEXT NULL,
+ created_at DATETIME(6) NOT NULL,
+ deleted_at DATETIME(6) NULL,
+ UNIQUE(article_id,author_id,operation_id),
+ INDEX(article_id,created_at,id),
+ INDEX(root_id,deleted_at),
+ INDEX(reply_to,deleted_at),
+ FOREIGN KEY (article_id) REFERENCES articles(id),
+ FOREIGN KEY (author_id) REFERENCES users(id),
+ FOREIGN KEY (root_id) REFERENCES comments(id),
+ FOREIGN KEY (reply_to) REFERENCES comments(id)
+) ENGINE=InnoDB;
