@@ -5,8 +5,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
-	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"net/netip"
+
 	"log/slog"
 	"net"
 	"os"
@@ -14,9 +14,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CxyDDUp/KnowFlow/internal/account"
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
+	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/gin-gonic/gin"
 )
 
@@ -44,6 +47,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 	defer stop()
 
 	var repo identity.UserRepository
+	var api *httpapi.API
 	ready := func(ctx context.Context) error { return ctx.Err() }
 	switch cfg.Store {
 	case "memory":
@@ -63,6 +67,19 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		if err != nil {
 			return database.ErrSchema
 		}
+		sessions, err := account.Open(os.Getenv("KNOWFLOW_JWT_KEY"), os.Getenv("KNOWFLOW_REDIS_URL"))
+		if err != nil {
+			return err
+		}
+		defer sessions.Close()
+		secure := true
+		if os.Getenv("KNOWFLOW_LOCAL_HTTP") == "1" {
+			if !netip.MustParseAddrPort(cfg.Addr).Addr().IsLoopback() {
+				return errors.New("KNOWFLOW_LOCAL_HTTP requires loopback")
+			}
+			secure = false
+		}
+		api = &httpapi.API{Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:
@@ -75,7 +92,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		}
 	}
 
-	router, err := httpapi.NewRouterWithLogger(users, ready, logger)
+	router, err := httpapi.NewRouterWithLogger(users, ready, logger, api)
 	if err != nil {
 		return err
 	}

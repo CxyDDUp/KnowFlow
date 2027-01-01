@@ -1,0 +1,101 @@
+package httpapi
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/CxyDDUp/KnowFlow/internal/account"
+	"github.com/CxyDDUp/KnowFlow/internal/identity"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
+	"github.com/gin-gonic/gin"
+)
+
+type API struct {
+	Accounts     account.Accounts
+	Sessions     *account.Sessions
+	SecureCookie bool
+}
+
+func (a *API) routes(r *gin.Engine) {
+	v := r.Group("/api/v1")
+	v.Use(func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 4*time.Second)
+		defer cancel()
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	v.POST("/users", a.register)
+	v.POST("/auth/login", a.login)
+	v.POST("/auth/refresh", a.refresh)
+	v.GET("/users/:id", a.profile)
+	me := v.Group("/me", a.required)
+	me.GET("", a.profile)
+	me.PATCH("", a.edit)
+	me.GET("/sessions", a.devices)
+	me.DELETE("/sessions/:device", a.logout)
+	me.DELETE("/sessions", a.logout)
+}
+
+func reject(c *gin.Context, status int, code string) {
+	c.AbortWithStatusJSON(status, gin.H{"error": code})
+}
+
+func failed(c *gin.Context, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, account.ErrAuth):
+		reject(c, 401, "unauthorized")
+	case errors.Is(err, account.ErrPassword):
+		reject(c, 400, "invalid_password")
+	case errors.Is(err, identity.ErrInvalidUsername):
+		reject(c, 400, "invalid_username")
+	case errors.Is(err, identity.ErrUsernameTaken):
+		reject(c, 409, "username_taken")
+	case errors.Is(err, sql.ErrNoRows):
+		reject(c, 404, "not_found")
+	case errors.Is(err, account.ErrSessions), database.Unavailable(err), errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		reject(c, 503, "service_unavailable")
+	default:
+		reject(c, 500, "internal_error")
+	}
+	return true
+}
+
+func readJSON(c *gin.Context, in any, max int64) bool {
+	if !acceptsRegisterJSON(c.Request) {
+		reject(c, 415, "unsupported_media_type")
+		return false
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, max)
+	if err := c.ShouldBindWith(in, registerJSON{}); err != nil {
+		var size *http.MaxBytesError
+		if errors.As(err, &size) {
+			reject(c, 413, "body_too_large")
+		} else {
+			reject(c, 400, "invalid_json")
+		}
+		return false
+	}
+	return true
+}
+
+func (a *API) required(c *gin.Context) {
+	raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	if !ok {
+		reject(c, 401, "unauthorized")
+		return
+	}
+	claims, err := a.Sessions.Authorize(c.Request.Context(), raw)
+	if failed(c, err) {
+		return
+	}
+	c.Set("claims", claims)
+	c.Next()
+}
+
+func actor(c *gin.Context) account.Claims { return c.MustGet("claims").(account.Claims) }

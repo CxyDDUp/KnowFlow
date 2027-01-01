@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from accounts_test import call, check_accounts, login, password
 import concurrent.futures
 import json
 import os
@@ -53,7 +54,7 @@ def request(addr, path, body=None):
 
 
 def register(addr, name):
-    return request(addr, "/api/v1/users", {"username": name})
+    return request(addr, "/api/v1/users", {"username": name, "password": password, "confirm_password": password})
 
 
 def lookup(addr, name):
@@ -87,6 +88,18 @@ def scenario(root):
            "KNOWFLOW_DRAIN_DELAY": "0s", "KNOWFLOW_STORE": "mysql",
            "KNOWFLOW_MYSQL_DSN": "root@unix(" + sock + ")/knowflow_test"}
 
+    key = root / "jwt.pem"
+    sp.run(["openssl", "genrsa", "-out", key, "2048"], check=True, stderr=sp.PIPE)
+    cache_socket = str(root / "redis.sock")
+    env.update(KNOWFLOW_JWT_KEY=str(key), KNOWFLOW_REDIS_URL="unix://" + cache_socket,
+               KNOWFLOW_LOCAL_HTTP="1")
+
+    def start_cache():
+        cache = start(["redis-server", "--port", "0", "--unixsocket", cache_socket,
+                       "--save", "", "--appendonly", "no", "--dir", str(root)])
+        until(lambda: Path(cache_socket).exists() and cache.poll() is None)
+        return cache
+
     def migrate():
         sp.run(["bin/migrate"], env=env, check=True, timeout=30)
 
@@ -98,6 +111,7 @@ def scenario(root):
         assert proc.wait(timeout=25) == 0
 
     try:
+        cache = start_cache()
         db = start_db()
         sql("CREATE DATABASE knowflow_test")
         assert sp.run(["bin/api"], env=env, timeout=15).returncode == 1
@@ -130,6 +144,16 @@ def scenario(root):
         assert sql("SELECT COUNT(*) FROM knowflow_test.users WHERE username='race'") == "1"
         created = sql("SELECT created_at FROM knowflow_test.users WHERE username='alice'")
         assert datetime.datetime.fromisoformat(created).replace(tzinfo=datetime.timezone.utc) == datetime.datetime.fromisoformat(user["created_at"].replace("Z", "+00:00"))
+        check_accounts(a, b, sql, register)
+        token, _ = login(a)
+        stop(cache)
+        assert call(b, "me", token=token)[0] == 503
+        assert call(a, "auth/login", "POST", {"username": "alice", "password": password})[0] == 503
+        assert call(b, "users/" + user["id"])[0] == 200
+        cache = start_cache()
+        until(lambda: call(a, "me", token=token)[0] == 401)
+        assert call(a, "me", token=login(b)[0])[0] == 200
+        print("PASS: Redis outage, public reads, lost sessions and re-login")
         dump = sp.check_output([tools / "mysqldump", "--no-defaults", "--socket=" + sock,
                                 "-uroot", "--single-transaction", "--set-gtid-purged=OFF", "knowflow_test"])
         sql("CREATE DATABASE restored")

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.5.0
+  version: 0.7.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -154,9 +154,9 @@ paths:
       operationId: registerUser
       summary: 注册一个用户名
       description: >-
-        仅创建用户名记录，不设置密码、不发令牌。请求体上限 4096 字节，包含空白。
+        正式注册需要密码和确认密码。内存演示仅接收用户名。请求体上限 4096 字节，包含空白。
         只允许一个 JSON 对象，字段名区分大小写，不接受重复字段或未声明的字段。
-        默认保留用户名大小写，去除首尾空白。业务调用时间预算 1 秒。
+        默认保留用户名大小写，去除首尾空白。
         重复注册已占用的名字返回 409，不重复创建记录。
       requestBody:
         required: true
@@ -165,13 +165,14 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [username]
+              required: [username, password, confirm_password]
               properties:
+                password: {type: string, format: password, minLength: 10, maxLength: 128}
+                confirm_password: {type: string, format: password, minLength: 10, maxLength: 128}
                 username:
                   type: string
                   minLength: 1
                   description: 去掉首尾空白后为 1 至 64 个 Unicode 码点
-            example: {username: alice}
       responses:
         '201':
           description: 创建成功，ID 为十进制字符串，时间按 UTC 输出
@@ -205,7 +206,7 @@ paths:
                 additionalProperties: false
                 required: [error]
                 properties:
-                  error: {type: string, enum: [invalid_json, invalid_username]}
+                  error: {type: string, enum: [invalid_json, invalid_username, invalid_password]}
               examples:
                 invalid_json:
                   value: {error: invalid_json}
@@ -291,7 +292,95 @@ paths:
                 properties:
                   error: {type: string, enum: [service_unavailable]}
               example: {error: service_unavailable}
+  /api/v1/auth/login:
+    post:
+      summary: 登录并创建独立设备会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200': {$ref: '#/components/responses/Tokens'}
+        '401': {description: 用户名或密码错误}
+        '503': {description: 认证服务不可用}
+  /api/v1/auth/refresh:
+    post:
+      summary: 轮换当前设备的刷新令牌
+      security: [{Refresh: []}]
+      parameters:
+        - {name: X-KnowFlow-Refresh, in: header, required: true, schema: {type: string, enum: ['1']}}
+      responses:
+        '200': {$ref: '#/components/responses/Tokens'}
+        '401': {description: 无效、过期或已复用}
+        '403': {description: 缺少刷新请求头或跨站请求}
+        '503': {description: 会话服务不可用}
+  /api/v1/users/{id}:
+    get:
+      summary: 查看公开资料
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 用户资料}
+        '404': {description: 用户不存在}
+  /api/v1/me:
+    get:
+      security: [{Bearer: []}]
+      responses:
+        '200': {description: 当前用户资料}
+        '401': {description: 需要重新登录}
+    patch:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                nickname: {type: string, maxLength: 64}
+                avatar: {type: string, maxLength: 512}
+                bio: {type: string, maxLength: 500}
+      responses:
+        '200': {description: 更新后的资料}
+        '400': {description: 资料不合法}
+  /api/v1/me/sessions:
+    get:
+      security: [{Bearer: []}]
+      responses:
+        '200': {description: 设备列表及最后活动时间}
+    delete:
+      security: [{Bearer: []}]
+      responses:
+        '204': {description: 所有设备已退出}
+  /api/v1/me/sessions/{device}:
+    delete:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: device, in: path, required: true, description: 设备 ID 或 current, schema: {type: string}}
+      responses:
+        '204': {description: 指定设备已退出}
 components:
+  securitySchemes:
+    Bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+    Refresh: {type: apiKey, in: cookie, name: kf_refresh}
+  responses:
+    Tokens:
+      description: 返回访问令牌，用 HttpOnly Cookie 设置刷新令牌
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              access_token: {type: string}
+              expires_in: {type: integer, example: 900}
   headers:
     RequestID:
       description: 每次请求由服务器独立生成，用于关联日志。客户端传入的同名请求头不会被用作响应 ID。

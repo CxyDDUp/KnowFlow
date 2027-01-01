@@ -1,4 +1,14 @@
 services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["sessions:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
   mysql:
     image: mysql:8.4
     environment:
@@ -15,3 +25,4 @@ services:
       retries: 30
 volumes:
   db:
+  sessions:

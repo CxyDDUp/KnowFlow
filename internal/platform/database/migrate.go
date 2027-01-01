@@ -54,7 +54,7 @@ func Verify(ctx context.Context, db *sql.DB) error {
 }
 
 func Ready(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, "SELECT id, username, created_at, updated_at FROM users LIMIT 0")
+	rows, err := db.QueryContext(ctx, "SELECT id, username, password_hash, nickname, avatar, bio, created_at, updated_at FROM users LIMIT 0")
 	if err != nil {
 		return err
 	}

@@ -47,6 +47,7 @@ func NewRouterWithLogger(
 	users UserService,
 	check ReadyCheck,
 	logger *slog.Logger,
+	production ...*API,
 ) (*Router, error) {
 	if logger == nil {
 		return nil, errors.New("httpapi: missing logger")
@@ -97,10 +98,11 @@ func NewRouterWithLogger(
 		h.availability,
 	)
 
-	r.POST(
-		"/api/v1/users",
-		h.register,
-	)
+	if len(production) > 0 && production[0] != nil {
+		production[0].routes(r)
+	} else {
+		r.POST("/api/v1/users", h.register)
+	}
 
 	r.NoRoute(func(c *gin.Context) {
 		c.JSON(
