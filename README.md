@@ -114,3 +114,9 @@ DELETE /api/v1/articles/{id}/comments/{comment} 仅限本人。仍有回复的�
 - PUT /api/v1/me/articles/{id}/reactions/{kind}，kind 为 like 或 favorite。正文携带 active 布尔值和每个用户唯一的 operation_id（1–80 位字母数字、下划线或连字符）。202 响应包含版本与当前处理状态。
 - GET /api/v1/me/operations/{operation_id} 查询本人的结果。unconfirmed 表示队列确认未知，503 或超时后先查询再按原操作重试。queued 表示已受理，applied 表示已生效，superseded 表示已被更新版本取代，failed 表示目标已不可用。按关系分配版本，批次内只落地最高有效版本，重复消费不增加计数。
 - GET /api/v1/me/articles/{id}/reactions 查询自己的状态及公开计数。访客使用 /api/v1/articles/{id}/reactions。GET /api/v1/me/favorites 读取自己的收藏，以末尾文章 ID 作为 before 翻页。已失效收藏可以取消。
+
+## M12 关注与消息
+
+PUT /api/v1/me/following/{用户 ID} 提交布尔值 active，重复设置返回当前状态。GET /api/v1/users/{id}/followers、/following 和 /articles 查看粉丝、关注和公开文章。GET /api/v1/me/following/articles 查看关注作者的文章。列表按 ID 倒序，使用 before 传上页末尾 ID。
+
+GET /api/v1/me/notifications 返回本人消息 items、总未读 unread 和最新消息 ID through。PUT /api/v1/me/notifications/{id}/read 标记单条。全部已读使用 PUT /api/v1/me/notifications/all/read，在请求体中回传点击时的 through，之后到达的消息不受影响。消息只保存目标 ID，读取时按当前权限补充标题，已撤回目标仅保留失效提示。收藏和自己触发的动作不发消息。

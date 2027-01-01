@@ -27,5 +27,8 @@ func Append(ctx context.Context, tx *sql.Tx, e Event) error {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,aggregatetype,aggregateid,type,version,payload,trace_id,created_at) VALUES(?,?,?,?,?,?,?,?)", e.ID, e.Aggregate, e.Key, e.Type, e.Version, data, e.Trace, e.Time)
-	return err
+	if err != nil {
+		return err
+	}
+	return Notify(ctx, tx, data)
 }

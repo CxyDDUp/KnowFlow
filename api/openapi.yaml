@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.11.0
+  version: 0.12.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -632,6 +632,79 @@ paths:
       responses:
         '200': {description: 点赞与收藏统计}
         '404': {description: 文章不可见}
+  /api/v1/users/{id}/followers:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 分页结果}
+  /api/v1/users/{id}/following:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 分页结果}
+  /api/v1/users/{id}/articles:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 分页结果}
+  /api/v1/me/following/articles:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 分页结果}
+  /api/v1/me/notifications:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 分页结果}
+  /api/v1/me/following/{id}:
+    put:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: {type: boolean}
+      responses:
+        '200': {description: 当前关系}
+        '400': {description: 不可关注自己}
+  /api/v1/me/notifications/{id}/read:
+    put:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: 标记已读}
+  /api/v1/me/notifications/all/read:
+    put:
+      security: [{Bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [through]
+              properties:
+                through: {type: string}
+      responses:
+        '204': {description: 标记指定边界及之前的消息已读}
 components:
   schemas:
     Preview:

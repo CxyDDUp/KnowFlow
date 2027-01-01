@@ -15,10 +15,12 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
+	"github.com/CxyDDUp/KnowFlow/internal/social"
 	"github.com/gin-gonic/gin"
 )
 
 type API struct {
+	Social       social.Store
 	Reactions    reaction.Store
 	Comments     comment.Store
 	Media        media.Store
@@ -50,6 +52,7 @@ func (a *API) routes(r *gin.Engine) {
 	a.mediaRoutes(v, me)
 	a.commentRoutes(v)
 	a.reactionRoutes(v, me)
+	a.socialRoutes(v, me)
 	me.GET("", a.profile)
 	me.PATCH("", a.edit)
 	me.GET("/sessions", a.devices)
@@ -65,6 +68,8 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, social.Invalid):
+		reject(c, 400, "invalid_follow")
 	case errors.Is(err, reaction.ErrInvalid):
 		reject(c, 400, "invalid_reaction")
 	case errors.Is(err, reaction.ErrConflict):

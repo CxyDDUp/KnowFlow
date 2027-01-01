@@ -26,6 +26,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/snowflake"
 	"github.com/CxyDDUp/KnowFlow/internal/reaction"
+	"github.com/CxyDDUp/KnowFlow/internal/social"
 	"github.com/gin-gonic/gin"
 )
 
@@ -116,9 +117,10 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 		default:
 			return errors.New("invalid KNOWFLOW_REACTION_MODE")
 		}
-		api = &httpapi.API{Reactions: reactions,
-			Comments: comment.Store{DB: pool.SQL, IDs: ids},
-			Media:    media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+		api = &httpapi.API{Social: social.Store{DB: pool.SQL, IDs: ids},
+			Reactions: reactions,
+			Comments:  comment.Store{DB: pool.SQL, IDs: ids},
+			Media:     media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:
