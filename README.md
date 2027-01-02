@@ -238,3 +238,7 @@ API 和 Worker 默认关闭运维监听。为每个进程分配独立的 `KNOWFL
 设置 `OTEL_EXPORTER_OTLP_ENDPOINT` 向内部 OTLP HTTP 收集器导出跟踪。启用跟踪时请求 ID 由 32 位十六进制 Trace ID 与 16 位 Span ID 组成。API 生成 ID，异步消费者从数据库原始事件恢复上游上下文。不要把访问日志中的 ID 放进 Prometheus 标签。
 
 `KF_TEST_SEARCH=1 KF_OBSERVE=1 python3 scripts/mysql_test.py` 验证隔离管理端口、OTLP 导出和阻塞恢复。[演练记录](deploy/monitoring/lock-test.json) 中详情请求从 11.26 ms 增至 1394.52 ms，释放表锁后为 4.91 ms。排查时从 SlowRead 的 route 找访问日志，按请求 ID 前 32 位查 mysql.article.read，采集受保护的 goroutine 快照，核对 article.Store.Read 等待 database/sql 与 MySQL 锁持有者。测试通过独立连接锁表 1.5 秒模拟等待，解锁后重新读取同一篇文章并检查通知消费者 Trace ID。单次故障不足以触发持续一分钟的告警，以上是三个独立观测值。
+
+### M25 故障与恢复
+
+[隔离演练、恢复手册和秒级测量](docs/recovery/README.md) 覆盖数据依赖、消费者、死信、权限和停机。脚本不对运行中的业务环境注入故障。

@@ -6,13 +6,17 @@ import secrets
 import shutil
 import subprocess as sp
 import tempfile
+import time
 from mysql_test import address, tools, until
 from reactions_test import kafka
 
 
 def scenario(root):
     processes = []
-    env = dict(os.environ)
+    env = {k:v for k,v in os.environ.items() if not k.startswith(("KNOWFLOW_", "OTEL_", "DEEPSEEK_"))}
+    evidence={}
+    def timing(key,started):
+        evidence[key]=round(time.monotonic()-started,3)
     logfile = (root/"connect.log").open("w")
 
     def start(args, env):
@@ -79,7 +83,8 @@ schema.history.internal.kafka.bootstrap.servers={bootstrap}
         def count(table):
             return int(sql("SELECT COUNT(*) FROM knowflow_cdc."+table))
         event(1)
-        start([shutil.which("connect-standalone") or "connect-standalone.sh",config,connector],env)
+        connect_cmd=[shutil.which("connect-standalone") or "connect-standalone.sh",config,connector]
+        connect=start(connect_cmd,env)
         worker=start(["bin/worker","-role","notifications"],env)
         until(lambda:count("event_receipts")==1,65)
         assert count("notifications")==1
@@ -88,8 +93,10 @@ schema.history.internal.kafka.bootstrap.servers={bootstrap}
         worker.kill()
         worker.wait()
         event(3)
+        begin=time.monotonic()
         worker=start(["bin/worker","-role","notifications"],env)
         until(lambda:count("event_receipts")==3,65)
+        timing("worker_restart_s",begin)
         assert count("notifications")==3
         sp.run(["bin/worker","-role","replay","-from","1","-to","3","-operator","integration"],env=env,check=True)
         assert count("notifications")==3 and count("replay_log")==1
@@ -100,10 +107,25 @@ schema.history.internal.kafka.bootstrap.servers={bootstrap}
         assert count("event_receipts")==3
         sql("DROP TRIGGER knowflow_cdc.reject_message")
         shard,position=sql("SELECT shard,position_id FROM knowflow_cdc.dead_letters").split()
+        begin=time.monotonic()
         sp.run(["bin/worker","-role","redrive","-partition",shard,"-offset",position,
                 "-operator","integration"],env=env,check=True)
         assert count("event_receipts")==count("notifications")==4
         assert sql("SELECT resolved_by FROM knowflow_cdc.dead_letters")=="integration"
+        timing("redrive_s",begin)
+        connect.terminate()
+        connect.wait(timeout=40)
+        event(5)
+        assert count("outbox")==5 and count("notifications")==4
+        inspect=sp.check_output(["bin/worker","-role","inspect"],env=env,text=True)
+        assert "pending 1 dead 0" in inspect
+        begin=time.monotonic()
+        connect=start(connect_cmd,env)
+        until(lambda:count("notifications")==5,70)
+        assert count("event_receipts")==5
+        timing("cdc_restart_s",begin)
+        Path("bin/cdc.json").write_text(json.dumps(evidence,indent=2)+"\n")
+        print("PASS: stopped CDC retained pending event then caught up",evidence)
         print("PASS: retry exhaustion, dead-letter isolation, repaired delivery and operator audit")
         print("PASS: Debezium snapshot and binlog, Kafka consumer restart, replay and receipt deduplication")
     except Exception:

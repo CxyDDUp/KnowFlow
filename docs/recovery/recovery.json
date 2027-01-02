@@ -1,0 +1,6 @@
+{
+  "elasticsearch_restart_replay_s": 15.248,
+  "kafka_restart_same_operation_s": 5.781,
+  "redis_restart_login_rebuild_s": 0.277,
+  "mysql_restart_read_write_s": 1.277
+}

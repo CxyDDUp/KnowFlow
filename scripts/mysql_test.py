@@ -3,6 +3,7 @@
 Run from the repository root after building bin/{migrate,api}.
 MYSQL_BIN may name the bin directory of a non-default MySQL installation.
 """
+from faults import record, recover_search, recover_kafka
 from counters_test import check_counters
 from search_test import start_search, check_search
 from feed_test import check_feed, check_hot
@@ -188,7 +189,11 @@ def scenario(root):
             es.terminate()
             es.wait(timeout=40)
         assert call(a,"search?q=missing")[0]==503
+        if os.getenv("KF_FAULTS")=="1" and os.getenv("KF_TEST_SEARCH")=="1":
+            recover_search(root,env,a,sql,start,until)
         check_reactions(a,b,env,sql,start,until,stop,broker)
+        if os.getenv("KF_FAULTS")=="1":
+            recover_kafka(root,env,a,start,until,stop,sql)
         check_counters(env,sql,b)
         token, _ = login(a)
         stop(cache)
@@ -196,9 +201,14 @@ def scenario(root):
         assert call(a, "auth/login", "POST", {"username": "alice", "password": password})[0] == 503
         assert call(b, "users/" + user["id"])[0] == 200
         assert call(b,"feed/latest")[0]==200
+        begin=time.monotonic()
         cache = start_cache()
         until(lambda: call(a, "me", token=token)[0] == 401)
         assert call(a, "me", token=login(b)[0])[0] == 200
+        sp.run(["bin/reconcile","-operator","redis-recovery","-repair"],env=env,check=True,timeout=35)
+        assert "differences=0" in sp.check_output(["bin/reconcile","-operator","verify"],env=env,text=True)
+        assert call(a, "me", token=token)[0]==401
+        record("redis_restart_login_rebuild_s",begin)
         print("PASS: Redis outage, public reads, lost sessions and re-login")
         dump = sp.check_output([tools / "mysqldump", "--no-defaults", "--socket=" + sock,
                                 "-uroot", "--single-transaction", "--set-gtid-purged=OFF", "knowflow_test"])
@@ -219,11 +229,13 @@ def scenario(root):
                       timeout=14).returncode == 1
         api2 = start(["bin/api"], {**env, "KNOWFLOW_HTTP_ADDR": b, "KNOWFLOW_REACTION_MODE":"sync"})
         time.sleep(.3)
+        begin=time.monotonic()
         db = start_db()
         ready(a)
         ready(b)
         assert api.poll() is None and lookup(a, "alice") == (200, {"available": False})
         assert register(a, "offline")[0] == 201
+        record("mysql_restart_read_write_s",begin)
         print("PASS: bounded startup, outage, same-process recovery, read and write")
         stop(api)
         stop(api2)
