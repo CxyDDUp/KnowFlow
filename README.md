@@ -1,8 +1,26 @@
 # KnowFlow
 
-Go 知识分享社区。当前 API 支持健康检查、账号登录、资料与设备管理。[接口与错误响应](api/openapi.yaml)
+KnowFlow 是一个支持版本化写作、互动、中文检索和带出处问答的知识分享社区。Go API 与异步 Worker 独立运行，Web 使用 React 和 TypeScript。当前为未发布候选，真实模型和 OSS 验收仍待授权。
 
-## 本地启动
+[演示视频](docs/demo.mp4) · [架构、ER 图与事件格式](docs/architecture.md) · [OpenAPI](api/openapi.yaml) · [模块复盘与提交](docs/modules.md) · [版本变更](CHANGELOG.md)
+
+## 运行 Web 演示
+
+在仓库根目录使用 Docker、Compose v2、OpenSSL 和 Python 3。首次运行需要联网获取镜像与构建依赖。
+
+```sh
+./deploy/start.sh base
+python3 deploy/demo.py
+python3 deploy/verify.py base
+```
+
+打开 [本机演示](https://127.0.0.1:8443)，证书为本地自签。使用林舟、小雨或言之登录，密码保存在本机 .local/demo-password。基础组可发布和互动。停止用 `./deploy/stack.sh base stop`，需要媒体、事件、搜索和监控时按[部署手册](deploy/README.md)启动 full。外部模型默认关闭。
+
+[压测结果](performance/results.md) · [评测说明](evaluation/README.md) · [故障演练](docs/recovery/README.md) · [监控面板](deploy/monitoring/knowflow.json) · [发布检查](docs/release.md)
+
+![KnowFlow 的文章发现页](docs/web/discover-1440.png)
+
+## 仅运行内存演示
 
 使用 go.mod 指定的 Go 工具链。内存模式退出后清空。
 
@@ -29,12 +47,10 @@ go run ./cmd/api
 
 迁移按文件名顺序运行。新增结构时添加独立的单条 SQL 文件，保留旧文件和哈希。迁移前备份数据库，在隔离库中演练恢复。遇到 dirty 状态时停止发布，核实失败原因，用备份恢复并重新迁移。API 检查版本后才监听，临时连接错误最多尝试 5 次，运行中断线不会切换到内存。演示参数只在显式选择 memory 时支持。
 
-M06 同名注册直接依靠唯一键仲裁，查名不预留用户名。测试需要 minio、redis-server 7.4+、OpenSSL 和本地 MySQL 8.4 的 mysqld 和 mysql，可用 MYSQL_BIN 指定可执行文件目录。脚本只操作自己新建的临时目录，数据库不监听 TCP。
+M06 同名注册直接依靠唯一键仲裁，查名不预留用户名。完整集成测试还需本机 MinIO、Redis 7.4+、OpenSSL、Kafka 与 JDK、MySQL 8.4 的 mysqld、mysql 和 mysqldump，可用 MYSQL_BIN 指定 MySQL 可执行文件目录。脚本只操作自己新建的临时目录，MySQL 通过 Unix socket 访问。
 
 ```sh
-go build -o bin/api ./cmd/api
-go build -o bin/migrate ./cmd/migrate
-go build -o bin/media ./cmd/media
+go build -o bin/ ./cmd/...
 python3 scripts/mysql_test.py
 ```
 
@@ -98,7 +114,7 @@ content 字段为 title、markdown、tags 字符串数组和可选的 cover。�
 
 1. 先创建草稿。向 /api/v1/me/articles/{id}/uploads POST mime、size 字节数和 sha256 十六进制摘要。
 2. 5 分钟内向返回的 upload_url PUT 原文件，设置声明的 Content-Type。完成后 POST /api/v1/me/media/{id}/complete。失败时单文件重试，内容有变化时申请新地址。
-3. 图片上限 10 MiB、1600 万像素和单边 16384，格式支持 JPEG、PNG 和 WebP。MP4 上限 200 MiB，验证容器边界和视频轨道，不做转码。正文插入 ![图](/api/v1/media/123) 或 [视频](/api/v1/media/456)，封面可填返回的图片 path。单篇至多 100 个托管资源。私有预览从 /api/v1/me/media/{id} 携带访问令牌获取。
+3. 图片上限 10 MiB、1600 万像素和单边 16384，格式支持 JPEG、PNG 和 WebP。MP4 上限 200 MiB，验证容器边界和视频轨道，不做转码。正文插入 `![图](/api/v1/media/123)` 或 `[视频](/api/v1/media/456)`，封面可填返回的图片 path。单篇至多 100 个托管资源。私有预览从 /api/v1/me/media/{id} 携带访问令牌获取。
 4. 定期运行 go run ./cmd/media cleanup。每次复查最多 200 项，清理满 24 小时的暂存对象和无引用文件。版本 0 保护草稿，历史发布版本的引用一直保留至文章确认删除。
 
 ## M10 评论
@@ -250,3 +266,7 @@ API 和 Worker 默认关闭运维监听。为每个进程分配独立的 `KNOWFL
 ## M27 部署与回退
 
 [部署手册](deploy/README.md) 包含六个 Compose 分组、全量实测、独立的 API 与 Worker 部署和双副本升级回退。[迁移与恢复说明](docs/migrations.md) 列出数据库版本与备份校验。全新数据卷上 20 次流程均通过，68 条事件对应 340 条回执，25 篇文章对账差异为零。模型默认关闭，媒体使用本地私有 MinIO。
+
+## M28 自动化与交付
+
+[GitHub Actions](.github/workflows/verify.yml) 在推送和 PR 上运行基础与集成检查。手动勾选 release 追加 CDC 故障复验和长压测。[发布清单](docs/release.md) 区分本地证据、真实外部服务与人工质量复核。普通 CI 不读取模型或云端凭据，也不自动发布。
