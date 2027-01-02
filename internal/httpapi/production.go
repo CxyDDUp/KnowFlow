@@ -14,6 +14,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/feed"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
+	"github.com/CxyDDUp/KnowFlow/internal/knowledge"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/limit"
@@ -24,6 +25,7 @@ import (
 )
 
 type API struct {
+	Knowledge    knowledge.Service
 	Search       search.Store
 	Limits       *limit.Limiter
 	LoginQuota   int
@@ -72,6 +74,7 @@ func (a *API) routes(r *gin.Engine) {
 	a.commentRoutes(v)
 	a.reactionRoutes(v, me)
 	a.socialRoutes(v, me)
+	v.GET("/articles/:id/summary", a.summary)
 	v.GET("/search", a.search(false))
 	v.GET("/search/suggest", a.search(true))
 	v.GET("/feed/latest", a.feed("latest"))

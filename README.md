@@ -191,3 +191,11 @@ Redis 断线时登录、刷新和受保护操作返回 503，公开读取使用�
 - 传 next 作为 cursor 翻页，查询、标签和排序必须保持一致。PIT 与 search_after 位置由服务端保留约 110 秒，过期返回 400，服务异常返回 503。
 
 本机集成测试需设置 ES_HOME 指向解压后的 Elasticsearch 8.19.3，默认 bin/elastic/elasticsearch-8.19.3。执行 go build -o bin/ ./cmd/... 和 KF_TEST_SEARCH=1 python3 scripts/mysql_test.py。脚本使用独立的回环节点与临时配置，不会连接个人搜索集群。
+
+## M20 自动摘要与预索引
+
+设置 KNOWFLOW_ES_URL 后运行 bin/worker -role knowledge。只处理当前公开的发布快照。Markdown 按标题、空行、代码围栏分段，长段按 UTF-8 边界拆分，保留原文字节偏移。Elasticsearch 索引 knowflow-chunks-v1 使用 CJK 和本地 384 维字符一元、二元组特征。向量无需向外部服务发送原文，对深层语义和同义改写的识别能力需要独立测量。
+
+GET /api/v1/articles/{id}/summary 返回当前版本、预索引状态及生成状态。摘要由 [DeepSeek Chat API](https://api-docs.deepseek.com/) 生成，默认 deepseek-flash，可设置 KNOWFLOW_DEEPSEEK_MODEL。只有同时注入 DEEPSEEK_API_KEY 与正整数 KNOWFLOW_AI_DAILY_TOKENS 才允许付费请求。每日 UTC 预算先预留输入字节数、输出上限与请求余量，成功时按实际用量调整。服务报错和不确定结果保留预留量。摘要输出至多 512 tokens，输入过长时标记不可用。测试会移除真实密钥。
+
+生成结果按文章 ID、版本、内容摘要、模型和提示词版本隔离。未启用模型或生成失败时仍可查阅文章，状态 unavailable 的 reason 字段标识原因。不要将摘要模型失败解释为文章无内容。真实模型质量与 HTTP 测试替身的结果分别记录。

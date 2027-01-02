@@ -97,6 +97,8 @@ def scenario(root):
            "KNOWFLOW_DRAIN_DELAY": "0s", "KNOWFLOW_STORE": "mysql",
            "KNOWFLOW_MYSQL_DSN": "root@unix(" + sock + ")/knowflow_test"}
 
+    env.pop("DEEPSEEK_API_KEY",None)
+    env.pop("KNOWFLOW_ES_API_KEY",None)
     key = root / "jwt.pem"
     sp.run(["openssl", "genrsa", "-out", key, "2048"], check=True, stderr=sp.PIPE)
     cache_socket = str(root / "redis.sock")

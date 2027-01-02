@@ -107,3 +107,13 @@ def check_search(addr,env,sql):
         pass
     assert query("索引增量")[1]["items"][0]["id"]==new
     print("PASS: Elasticsearch CJK, escaped highlights, filtered PIT, stale hits suppressed, alias rebuild, incremental updates and ranking modes")
+    summary_path="articles/"+new+"/summary"
+    assert call(addr,summary_path)[1]["reason"]=="provider_disabled"
+    subprocess.run(["bin/worker","-role","replay","-consumer","knowledge","-from",last,"-to",last,
+                    "-operator","integration"],env=env,check=True,timeout=30)
+    summary=call(addr,summary_path)[1]
+    assert summary["indexed"] and summary["state"]=="unavailable" and "summary" not in summary
+    assert sql("SELECT COUNT(*) FROM knowflow_test.model_usage")=="0"
+    assert call(addr,"me/articles/"+new+"/withdraw","POST",{"operation_id":"hide","revision":2},token)[0]==200
+    assert call(addr,summary_path)[0]==404
+    print("PASS: version-bound chunk index, disabled provider and withdrawal without model calls")

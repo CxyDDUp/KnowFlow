@@ -42,7 +42,9 @@ func (s Store) request(ctx context.Context, method, path string, body any, dest 
 		return Unavailable
 	}
 	var data io.Reader
-	if body != nil {
+	if raw, ok := body.([]byte); ok {
+		data = bytes.NewReader(raw)
+	} else if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return err

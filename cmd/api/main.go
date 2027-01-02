@@ -24,6 +24,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/httpapi"
 	"github.com/CxyDDUp/KnowFlow/internal/identity"
 	mysqlrepo "github.com/CxyDDUp/KnowFlow/internal/identity/mysql"
+	"github.com/CxyDDUp/KnowFlow/internal/knowledge"
 	"github.com/CxyDDUp/KnowFlow/internal/media"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/config"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/database"
@@ -144,7 +145,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 				return errors.New("invalid KNOWFLOW_LOGIN_PER_MINUTE")
 			}
 		}
-		api = &httpapi.API{Search: search.Open(pool.SQL, cache.R), Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
+		api = &httpapi.API{Knowledge: knowledge.Open(pool.SQL), Search: search.Open(pool.SQL, cache.R), Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
 			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,

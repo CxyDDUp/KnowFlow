@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.19.0
+  version: 0.20.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -797,6 +797,14 @@ paths:
         '400': {description: 查询参数无效或游标过期}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {description: 检索暂不可用}
+  /api/v1/articles/{id}/summary:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 返回当前版本、indexed、state 以及可用的 AI 摘要或失败原因}
+        '404': {description: 文章不可见}
+        '429': {$ref: '#/components/responses/Throttled'}
 components:
   schemas:
     Preview:
