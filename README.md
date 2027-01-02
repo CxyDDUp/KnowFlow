@@ -205,3 +205,7 @@ GET /api/v1/articles/{id}/summary 返回当前版本、预索引状态及生成�
 登录后 POST /api/v1/me/articles/{id}/ask，JSON 包含 version、operation_id 和 question（至多 1000 字）。先按文章和当前版本过滤，分别检索 BM25 与余弦向量候选，融合排名后取至多五段，按字节偏移与 MySQL 原文核对。候选段和问题作为不可信输入交给模型。模型未配置、索引尚未就绪和预算耗尽分别返回 503 的 provider_unavailable、index_preparing 和 quota_exhausted。输出上限 1024 tokens。
 
 为避免输出未核对的引用，服务端先收齐模型 JSON 并校验引用编号，再通过 SSE 分段发送 sources、delta 和 done。客户端中止 fetch 可取消未完成请求，缺少 done 时应标记不完整。每段发送前复查文章公开状态和版本。GET /api/v1/me/answers/{id} 只允许本人读取。版本变更返回 409 并标明旧版本，撤回返回 404。引用编号和位置校验不能证明语义正确，引用准确率需要实际评测。
+
+### M22 搜索与问答评测
+
+[固定样本、执行说明与实测数据](evaluation/README.md) 包含 50 条搜索和 100 个问答及权限用例。离线召回与权限检查已运行，真实生成和人工复核单独验收。

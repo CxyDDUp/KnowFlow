@@ -173,6 +173,9 @@ def scenario(root):
         check_limits(env,start,ready,stop,address)
         if os.getenv("KF_TEST_SEARCH")=="1":
             check_search(a,env,sql)
+            if os.getenv("KF_EVAL"):
+                from evaluate import evaluate
+                evaluate(root,a,env,sql)
             es.terminate()
             es.wait(timeout=40)
         assert call(a,"search?q=missing")[0]==503

@@ -1,0 +1,33 @@
+{
+  "evidence": {
+    "total": 60,
+    "hits": 60,
+    "misses": []
+  },
+  "search": {
+    "bm25": {
+      "queries": 50,
+      "ndcg10": 1.0,
+      "recall10": 1.0,
+      "p95_ms": 4.03,
+      "below_first": {}
+    },
+    "boost": {
+      "queries": 50,
+      "ndcg10": 1.0,
+      "recall10": 1.0,
+      "p95_ms": 4.14,
+      "below_first": {}
+    },
+    "decay": {
+      "queries": 50,
+      "ndcg10": 1.0,
+      "recall10": 1.0,
+      "p95_ms": 4.14,
+      "below_first": {}
+    }
+  },
+  "generation": null,
+  "withdrawn_blocked": 10,
+  "stale_blocked": 10
+}
