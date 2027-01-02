@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.21.0
+  version: 0.23.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -708,6 +708,19 @@ paths:
         '429': {$ref: '#/components/responses/Throttled'}
         '200': {description: 分页结果}
   /api/v1/me/following/{id}:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 当前登录账号对该作者的关注状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active: {type: boolean}
     put:
       security: [{Bearer: []}]
       parameters:

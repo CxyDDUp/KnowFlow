@@ -12,6 +12,17 @@ func cursor(c *gin.Context) string {
 }
 
 func (a *API) socialRoutes(v, me *gin.RouterGroup) {
+	me.GET("/following/:id", func(c *gin.Context) {
+		if !validID(c.Param("id")) {
+			reject(c, 400, "invalid_id")
+			return
+		}
+		var active bool
+		err := a.Social.DB.QueryRowContext(c.Request.Context(), "SELECT EXISTS(SELECT 1 FROM follows WHERE follower=? AND author=? AND active)", actor(c).Subject, c.Param("id")).Scan(&active)
+		if !failed(c, err) {
+			c.JSON(200, gin.H{"active": active})
+		}
+	})
 	me.PUT("/following/:id", func(c *gin.Context) {
 		var in struct {
 			Active *bool `json:"active"`

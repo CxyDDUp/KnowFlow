@@ -209,3 +209,24 @@ GET /api/v1/articles/{id}/summary 返回当前版本、预索引状态及生成�
 ### M22 搜索与问答评测
 
 [固定样本、执行说明与实测数据](evaluation/README.md) 包含 50 条搜索和 100 个问答及权限用例。离线召回与权限检查已运行，真实生成和人工复核单独验收。
+
+### M23 Web 社区
+
+在项目根目录构建 Go 二进制。开发时让 API 监听 127.0.0.1:8080，在本机 HTTP 模式设置 `KNOWFLOW_LOCAL_HTTP=1`。Web 与 API 经同源代理访问，生产环境使用 HTTPS。上传还需允许网页源向对象存储发起带 Content-Type 的 PUT，浏览器必须能直达签名地址。
+
+```sh
+cd web
+npm ci
+npm run build
+npm run dev
+```
+
+浏览器访问 http://127.0.0.1:5173 。通过 KF_API 指定不同的 API 源地址。访问令牌仅存于内存，使用 HttpOnly Cookie 轮换，支持浏览器 Web Locks 时跨标签页串行刷新。自动保存间隔 10 秒。草稿冲突可查看服务器版本并复制当前输入。正文经服务端 Markdown 渲染和浏览器净化。引用按已发布原文的 UTF-8 字节范围定位，打开时再次校验回答权限。
+
+```sh
+(cd web && npx playwright install chromium --only-shell)
+go build -o bin/ ./cmd/...
+KF_BROWSER=1 KF_TEST_SEARCH=1 python3 scripts/mysql_test.py
+```
+
+测试在 1440×940、390×844 下使用两个隔离 Chromium 会话，覆盖注册、登录、两图一视频、失败替换、双击发布、搜索、关注、喜欢与收藏、问答、原文定位、评论通知、修订、撤回和重新发布。使用真实 MySQL、Redis、MinIO、Elasticsearch，互动同步写、通知内联、索引按事件回放。临时构建通过 Go overlay 将模型端点替换成本机固定响应，正式二进制不带此配置。浏览器截图保存在 bin 目录。

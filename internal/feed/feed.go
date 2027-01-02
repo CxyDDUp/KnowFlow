@@ -57,6 +57,7 @@ type Card struct {
 	Nickname  string         `json:"nickname"`
 	Version   int64          `json:"version"`
 	Title     string         `json:"title"`
+	Excerpt   string         `json:"excerpt"`
 	Cover     string         `json:"cover"`
 	Tags      []string       `json:"tags"`
 	Published time.Time      `json:"published_at"`
@@ -102,7 +103,7 @@ func (s Store) List(ctx context.Context, c Cursor) (Page, error) {
 			args = append(args, s.Config.Threshold)
 		}
 	}
-	query += `) SELECT r.id,r.author_id,u.nickname,r.version,v.content->>'$.title',v.content->>'$.cover',v.content->'$.tags',r.published_at,r.score
+	query += `) SELECT r.id,r.author_id,u.nickname,r.version,v.content->>'$.title',LEFT(v.content->>'$.markdown',180),v.content->>'$.cover',v.content->'$.tags',r.published_at,r.score
  FROM ranked r JOIN article_versions v ON r.id=v.article_id AND r.version=v.version JOIN users u ON u.id=r.author_id`
 	if c.ID != "" {
 		query += " WHERE (r.score,r.published_at,r.id)<(?,?,CAST(? AS SIGNED))"
@@ -123,7 +124,7 @@ func (s Store) List(ctx context.Context, c Cursor) (Page, error) {
 		}
 		var card Card
 		var tags []byte
-		if err = rows.Scan(&card.ID, &card.Author, &card.Nickname, &card.Version, &card.Title, &card.Cover, &tags, &card.Published, &card.Score); err != nil {
+		if err = rows.Scan(&card.ID, &card.Author, &card.Nickname, &card.Version, &card.Title, &card.Excerpt, &card.Cover, &tags, &card.Published, &card.Score); err != nil {
 			return p, err
 		}
 		if err = json.Unmarshal(tags, &card.Tags); err != nil {

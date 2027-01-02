@@ -176,6 +176,9 @@ def scenario(root):
             if os.getenv("KF_EVAL"):
                 from evaluate import evaluate
                 evaluate(root,a,env,sql)
+            if os.getenv("KF_BROWSER")=="1":
+                from browser_test import check_browser
+                check_browser(root,env,sql,start,address,ready,until)
             es.terminate()
             es.wait(timeout=40)
         assert call(a,"search?q=missing")[0]==503
