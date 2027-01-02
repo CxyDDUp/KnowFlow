@@ -1,0 +1,122 @@
+[
+  {
+    "feed_ms": 16,
+    "search_ms": 646,
+    "like_ms": 291,
+    "notification_ms": 746
+  },
+  {
+    "feed_ms": 13,
+    "search_ms": 1093,
+    "like_ms": 25,
+    "notification_ms": 365
+  },
+  {
+    "feed_ms": 22,
+    "search_ms": 627,
+    "like_ms": 30,
+    "notification_ms": 255
+  },
+  {
+    "feed_ms": 11,
+    "search_ms": 715,
+    "like_ms": 29,
+    "notification_ms": 248
+  },
+  {
+    "feed_ms": 10,
+    "search_ms": 725,
+    "like_ms": 27,
+    "notification_ms": 249
+  },
+  {
+    "feed_ms": 31,
+    "search_ms": 633,
+    "like_ms": 74,
+    "notification_ms": 297
+  },
+  {
+    "feed_ms": 14,
+    "search_ms": 1674,
+    "like_ms": 32,
+    "notification_ms": 493
+  },
+  {
+    "feed_ms": 16,
+    "search_ms": 488,
+    "like_ms": 27,
+    "notification_ms": 462
+  },
+  {
+    "feed_ms": 20,
+    "search_ms": 507,
+    "like_ms": 42,
+    "notification_ms": 390
+  },
+  {
+    "feed_ms": 49,
+    "search_ms": 554,
+    "like_ms": 53,
+    "notification_ms": 384
+  },
+  {
+    "feed_ms": 10,
+    "search_ms": 475,
+    "like_ms": 28,
+    "notification_ms": 487
+  },
+  {
+    "feed_ms": 15,
+    "search_ms": 506,
+    "like_ms": 29,
+    "notification_ms": 374
+  },
+  {
+    "feed_ms": 10,
+    "search_ms": 597,
+    "like_ms": 28,
+    "notification_ms": 372
+  },
+  {
+    "feed_ms": 9,
+    "search_ms": 592,
+    "like_ms": 27,
+    "notification_ms": 362
+  },
+  {
+    "feed_ms": 10,
+    "search_ms": 593,
+    "like_ms": 29,
+    "notification_ms": 376
+  },
+  {
+    "feed_ms": 11,
+    "search_ms": 1661,
+    "like_ms": 28,
+    "notification_ms": 626
+  },
+  {
+    "feed_ms": 11,
+    "search_ms": 1313,
+    "like_ms": 30,
+    "notification_ms": 482
+  },
+  {
+    "feed_ms": 10,
+    "search_ms": 1413,
+    "like_ms": 33,
+    "notification_ms": 579
+  },
+  {
+    "feed_ms": 14,
+    "search_ms": 1392,
+    "like_ms": 28,
+    "notification_ms": 573
+  },
+  {
+    "feed_ms": 11,
+    "search_ms": 1397,
+    "like_ms": 30,
+    "notification_ms": 473
+  }
+]

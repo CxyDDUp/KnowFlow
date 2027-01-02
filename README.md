@@ -92,7 +92,7 @@ content 字段为 title、markdown、tags 字符串数组和可选的 cover。�
 
 ## M09 私有文件
 
-本地先生成独立的 KNOWFLOW_OBJECT_ACCESS 和 KNOWFLOW_OBJECT_SECRET，后者至少 16 个随机字符。设置 KNOWFLOW_OBJECT_STORE=minio、KNOWFLOW_OBJECT_ENDPOINT=http://127.0.0.1:9000 和 KNOWFLOW_OBJECT_BUCKET=knowflow。运行 docker compose --profile objects up -d minio，待服务可用后运行 go run ./cmd/media init 创建私有桶，再启动 API。也可使用已安装的 minio server。省略存储配置时文件操作返回 503。
+本地先生成独立的 KNOWFLOW_OBJECT_ACCESS 和 KNOWFLOW_OBJECT_SECRET，后者至少 16 个随机字符。设置 KNOWFLOW_OBJECT_STORE=minio、KNOWFLOW_OBJECT_ENDPOINT=http://127.0.0.1:9000 和 KNOWFLOW_OBJECT_BUCKET=knowflow。先运行 ./deploy/minio.sh 构建本地镜像，再运行 docker compose --profile objects up -d minio，待服务可用后运行 go run ./cmd/media init 创建私有桶，再启动 API。也可使用已安装的 minio server。省略存储配置时文件操作返回 503。
 
 阿里云使用 KNOWFLOW_OBJECT_STORE=oss，另设 KNOWFLOW_OBJECT_REGION 和 HTTPS 地区端点，预建私有桶，限制授权到 stage/ 和 verified/ 前缀。浏览器直传需为 Web 来源配置 PUT 和 Content-Type 的 CORS 权限。生产环境限制临时上传大小与存储配额。签名地址仅短时有效，禁止写入日志或正文。
 
@@ -246,3 +246,7 @@ API 和 Worker 默认关闭运维监听。为每个进程分配独立的 `KNOWFL
 ## M26 性能与缓存
 
 [压测与可见性报告](performance/README.md) 附有每轮原始指标和复现命令。详情缓存命中后仍校验公开状态与版本。单实例 50 虚拟用户对照中，详情 P95 下降、P99 上升。涉及撤回或权限变化时以事实库为准。
+
+## M27 部署与回退
+
+[部署手册](deploy/README.md) 包含六个 Compose 分组、全量实测、独立的 API 与 Worker 部署和双副本升级回退。[迁移与恢复说明](docs/migrations.md) 列出数据库版本与备份校验。全新数据卷上 20 次流程均通过，68 条事件对应 340 条回执，25 篇文章对账差异为零。模型默认关闭，媒体使用本地私有 MinIO。

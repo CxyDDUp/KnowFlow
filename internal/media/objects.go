@@ -22,6 +22,7 @@ type Objects interface {
 
 type local struct {
 	client *minio.Client
+	signer *minio.Client
 	bucket string
 }
 type cloud struct{ bucket *oss.Bucket }
@@ -49,7 +50,18 @@ func Open() (Objects, error) {
 		if err != nil {
 			return nil, invalid
 		}
-		return local{client, name}, nil
+		signer := client
+		if override := os.Getenv("KNOWFLOW_OBJECT_PUBLIC_ENDPOINT"); override != "" {
+			public, err := url.Parse(override)
+			if err != nil || public.Host == "" || public.User != nil || public.Path != "" || public.RawQuery != "" || public.Fragment != "" || region == "" || (public.Scheme != "http" && public.Scheme != "https") {
+				return nil, invalid
+			}
+			signer, err = minio.New(public.Host, &minio.Options{Creds: credentials.NewStaticV4(access, secret, ""), Secure: public.Scheme == "https", Region: region, BucketLookup: minio.BucketLookupPath})
+			if err != nil {
+				return nil, invalid
+			}
+		}
+		return local{client: client, signer: signer, bucket: name}, nil
 	case "oss":
 		if u.Scheme != "https" || region == "" {
 			return nil, invalid
@@ -80,7 +92,7 @@ func InitBucket(ctx context.Context, objects Objects) error {
 }
 
 func (l local) Sign(ctx context.Context, key, mime string) (string, error) {
-	u, err := l.client.PresignedPutObject(ctx, l.bucket, key, 5*time.Minute)
+	u, err := l.signer.PresignedPutObject(ctx, l.bucket, key, 5*time.Minute)
 	if err != nil {
 		return "", err
 	}

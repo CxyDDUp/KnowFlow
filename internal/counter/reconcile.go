@@ -198,6 +198,15 @@ func (s Store) reconcileOne(ctx context.Context, scope Scope, run int64, id stri
 	if err != nil && ctx.Err() != nil {
 		return false, ctx.Err()
 	}
+	// Never-published drafts have no projection event. An absent key is
+	// expected only for a zero-valued draft with no bitmap drift. HMGET
+	// also reports redis.Nil for a partial hash, which is still corruption.
+	if version == 0 && want == (Value{}) && len(drift) == 0 && errors.Is(err, redis.Nil) {
+		exists, checkErr := r.Exists(ctx, s.Cache.key(id)).Result()
+		if checkErr != nil || exists == 0 {
+			return false, checkErr
+		}
+	}
 	if err == nil && want == got && len(drift) == 0 {
 		return false, nil
 	}

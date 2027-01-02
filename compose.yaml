@@ -1,8 +1,39 @@
+x-server: &server
+  image: knowflow:${KF_TAG:-m27}
+  build: {context: ., target: server}
+  restart: on-failure
+  stop_grace_period: 40s
+  read_only: true
+  tmpfs: [/tmp]
+x-core: &core
+  KNOWFLOW_MYSQL_DSN: knowflow:${MYSQL_PASSWORD:?set a local application password}@tcp(mysql:3306)/knowflow
+  KNOWFLOW_REDIS_URL: redis://redis:6379/0
+  KNOWFLOW_KAFKA_BROKERS: kafka:9092
+  KNOWFLOW_ES_URL: ${KNOWFLOW_ES_URL:-}
+  KNOWFLOW_ADMIN_ADDR: 0.0.0.0:9091
+  KNOWFLOW_ADMIN_TOKEN: ${KNOWFLOW_ADMIN_TOKEN:-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+x-media: &media
+  KNOWFLOW_OBJECT_STORE: ${KF_MEDIA:-}
+  KNOWFLOW_OBJECT_REGION: us-east-1
+  KNOWFLOW_OBJECT_ENDPOINT: http://minio:9000
+  KNOWFLOW_OBJECT_PUBLIC_ENDPOINT: http://127.0.0.1:9000
+  KNOWFLOW_OBJECT_BUCKET: knowflow
+  KNOWFLOW_OBJECT_ACCESS: ${KNOWFLOW_OBJECT_ACCESS:-}
+  KNOWFLOW_OBJECT_SECRET: ${KNOWFLOW_OBJECT_SECRET:-}
+x-worker: &worker
+  <<: *server
+  profiles: [events,search,full]
+  environment: *core
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    topics: {condition: service_completed_successfully}
+x-all: &all [base,media,events,observe,search,full]
 services:
   minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    image: knowflow-minio:20251015
     command: server /data
-    profiles: ["objects"]
+    profiles: [objects,media,full]
     ports: ["127.0.0.1:9000:9000"]
     environment:
       MINIO_ROOT_USER: ${KNOWFLOW_OBJECT_ACCESS:-}
@@ -29,11 +60,176 @@ services:
     ports: ["127.0.0.1:3306:3306"]
     volumes: ["db:/var/lib/mysql"]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uknowflow -e 'SELECT 1' knowflow"]
       interval: 3s
+      timeout: 3s
+      retries: 35
+  migrate:
+    <<: *server
+    restart: "no"
+    profiles: *all
+    command: [/app/migrate]
+    environment: *core
+    depends_on:
+      mysql: {condition: service_healthy}
+  bucket:
+    <<: *server
+    profiles: [media,full]
+    restart: "on-failure:8"
+    command: [/app/media, init]
+    environment: *media
+    depends_on: [minio]
+  api:
+    <<: *server
+    profiles: *all
+    environment:
+      <<: [*core,*media]
+      KNOWFLOW_HTTP_ADDR: 0.0.0.0:8080
+      KNOWFLOW_JWT_KEY: /run/secrets/jwt
+      KNOWFLOW_EVENT_MODE: ${KNOWFLOW_EVENT_MODE:-inline}
+      KNOWFLOW_REACTION_MODE: ${KNOWFLOW_REACTION_MODE:-sync}
+      KNOWFLOW_DRAIN_DELAY: 3s
+      DEEPSEEK_API_KEY: ${KF_AUTHORIZED_MODEL_KEY:-}
+      KNOWFLOW_AI_DAILY_TOKENS: ${KNOWFLOW_AI_DAILY_TOKENS:-0}
+    secrets: [jwt]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      bucket: {condition: service_completed_successfully, required: false}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","/app/probe"]
+      interval: 4s
       timeout: 2s
-      retries: 30
+      retries: 15
+  web:
+    image: knowflow-web:${KF_TAG:-m27}
+    build: {context: ., target: web}
+    profiles: *all
+    ports: ["127.0.0.1:8443:8443"]
+    volumes:
+      - ./.local/localhost.crt:/etc/knowflow/localhost.crt:ro
+      - ./.local/localhost.key:/etc/knowflow/localhost.key:ro
+    depends_on:
+      api: {condition: service_healthy}
+  kafka:
+    image: apache/kafka:4.2.0
+    profiles: [events,search,full]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["broker:/var/lib/kafka/data"]
+  topics:
+    image: apache/kafka:4.2.0
+    profiles: [events,search,full]
+    entrypoint: [/bin/sh,-ec]
+    command:
+      - |
+        for t in knowflow.events knowflow.reactions; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$t" --partitions 3 --replication-factor 1
+        done
+    depends_on: [kafka]
+  connect:
+    image: quay.io/debezium/connect:3.8.0.Final
+    profiles: [events,search,full]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: knowflow-connect
+      CONFIG_STORAGE_TOPIC: knowflow.config
+      OFFSET_STORAGE_TOPIC: knowflow.offset
+      STATUS_STORAGE_TOPIC: knowflow.status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      HEAP_OPTS: -Xms128m -Xmx384m
+    depends_on:
+      topics: {condition: service_completed_successfully}
+  reactions:
+    <<: *worker
+    command: [/app/worker,-role,reactions]
+  notifications:
+    <<: *worker
+    command: [/app/worker,-role,notifications]
+  counts:
+    <<: *worker
+    command: [/app/worker,-role,counts]
+  feed:
+    <<: *worker
+    command: [/app/worker,-role,feed]
+  elastic:
+    profiles: [search,full]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: ["documents:/usr/share/elasticsearch/data"]
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://localhost:9200/"]
+      interval: 5s
+      retries: 45
+  index:
+    <<: *server
+    command: [/app/index]
+    profiles: [search,full]
+    restart: "no"
+    environment: *core
+    depends_on:
+      elastic: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+  search:
+    <<: *worker
+    profiles: [search,full]
+    command: [/app/worker,-role,search]
+    depends_on:
+      topics: {condition: service_completed_successfully}
+      index: {condition: service_completed_successfully}
+  knowledge:
+    <<: *worker
+    profiles: [search,full]
+    command: [/app/worker,-role,knowledge]
+    environment:
+      <<: *core
+      DEEPSEEK_API_KEY: ${KF_AUTHORIZED_MODEL_KEY:-}
+      KNOWFLOW_AI_DAILY_TOKENS: ${KNOWFLOW_AI_DAILY_TOKENS:-0}
+    depends_on:
+      topics: {condition: service_completed_successfully}
+      index: {condition: service_completed_successfully}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observe,full]
+    volumes:
+      - ./deploy/monitoring:/etc/prometheus:ro
+      - ./deploy/monitoring/${KF_MONITOR_TARGETS:-api}.json:/etc/knowflow/targets.json:ro
+    secrets: [monitor_token]
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [observe,full]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./deploy/monitoring/dashboards.yaml:/etc/grafana/provisioning/dashboards/knowflow.yaml:ro
+      - ./deploy/monitoring/sources.yaml:/etc/grafana/provisioning/datasources/knowflow.yaml:ro
+      - ./deploy/monitoring/knowflow.json:/var/lib/grafana/dashboards/knowflow.json:ro
 volumes:
   db:
   sessions:
   objects:
+  broker:
+  documents:
+secrets:
+  jwt: {file: ./.local/jwt.pem}
+  monitor_token: {file: ./.local/monitor_token}

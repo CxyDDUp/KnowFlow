@@ -74,6 +74,7 @@ func (s Store) Visit(ctx context.Context, id, visit string, version int64) error
 // stale transition cannot move a counter or a user bit backwards.
 func (s Store) Project(ctx context.Context, tx *sql.Tx, raw []byte) error {
 	var e struct {
+		Key  string `json:"key"`
 		Type string `json:"type"`
 		Data struct {
 			Article string `json:"article_id"`
@@ -84,6 +85,11 @@ func (s Store) Project(ctx context.Context, tx *sql.Tx, raw []byte) error {
 		return err
 	}
 	id := e.Data.Article
+	// Publication events carry the article ID as the aggregate key. Create
+	// the zero projection before the first view, preserving later facts on replay.
+	if e.Type == "article.published" {
+		id = e.Key
+	}
 	if id == "" {
 		return nil
 	}
