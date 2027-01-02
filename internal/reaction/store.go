@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"regexp"
 	"sort"
 
@@ -194,7 +195,9 @@ func (s Store) apply(ctx context.Context, group []Command) error {
 				return err
 			}
 			if delta != 0 {
-				err = outbox.Append(requestid.With(ctx, trace), tx, outbox.Event{ID: event, Aggregate: "reaction", Key: c.key(), Version: int64(c.Version), Type: "reaction." + c.Kind, Data: map[string]any{"user_id": c.User, "article_id": c.Article, "author_id": author, "active": c.Active, "delta": delta}})
+				project, span := observe.Start(observe.Parent(ctx, trace), "worker.reactions")
+				err = outbox.Append(requestid.With(project, trace), tx, outbox.Event{ID: event, Aggregate: "reaction", Key: c.key(), Version: int64(c.Version), Type: "reaction." + c.Kind, Data: map[string]any{"user_id": c.User, "article_id": c.Article, "author_id": author, "active": c.Active, "delta": delta}})
+				span.End()
 				if err != nil {
 					return err
 				}

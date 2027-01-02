@@ -230,3 +230,11 @@ KF_BROWSER=1 KF_TEST_SEARCH=1 python3 scripts/mysql_test.py
 ```
 
 测试在 1440×940、390×844 下使用两个隔离 Chromium 会话，覆盖注册、登录、两图一视频、失败替换、双击发布、搜索、关注、喜欢与收藏、问答、原文定位、评论通知、修订、撤回和重新发布。使用真实 MySQL、Redis、MinIO、Elasticsearch，互动同步写、通知内联、索引按事件回放。临时构建通过 Go overlay 将模型端点替换成本机固定响应，正式二进制不带此配置。浏览器截图保存在 bin 目录。
+
+### M24 监控和排查
+
+API 和 Worker 默认关闭运维监听。为每个进程分配独立的 `KNOWFLOW_ADMIN_ADDR`（例如 127.0.0.1:9091），设置至少 24 字节的随机 `KNOWFLOW_ADMIN_TOKEN`。在受信网络或隧道内以 Bearer 认证访问 /metrics 和 /debug/pprof/{profile,heap,goroutine,allocs,block,mutex}。禁止将此端口接入公共网关。监控模板位于 [deploy/monitoring](deploy/monitoring)。积压数统计尚无消费回执的事件，包含待处理死信，互动积压包含未确认操作。相同角色多副本观察同一库时取 max。
+
+设置 `OTEL_EXPORTER_OTLP_ENDPOINT` 向内部 OTLP HTTP 收集器导出跟踪。启用跟踪时请求 ID 由 32 位十六进制 Trace ID 与 16 位 Span ID 组成。API 生成 ID，异步消费者从数据库原始事件恢复上游上下文。不要把访问日志中的 ID 放进 Prometheus 标签。
+
+`KF_TEST_SEARCH=1 KF_OBSERVE=1 python3 scripts/mysql_test.py` 验证隔离管理端口、OTLP 导出和阻塞恢复。[演练记录](deploy/monitoring/lock-test.json) 中详情请求从 11.26 ms 增至 1394.52 ms，释放表锁后为 4.91 ms。排查时从 SlowRead 的 route 找访问日志，按请求 ID 前 32 位查 mysql.article.read，采集受保护的 goroutine 快照，核对 article.Store.Read 等待 database/sql 与 MySQL 锁持有者。测试通过独立连接锁表 1.5 秒模拟等待，解锁后重新读取同一篇文章并检查通知消费者 Trace ID。单次故障不足以触发持续一分钟的告警，以上是三个独立观测值。

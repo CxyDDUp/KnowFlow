@@ -97,6 +97,9 @@ def scenario(root):
            "KNOWFLOW_DRAIN_DELAY": "0s", "KNOWFLOW_STORE": "mysql",
            "KNOWFLOW_MYSQL_DSN": "root@unix(" + sock + ")/knowflow_test"}
 
+    for k in list(env):
+        if k.startswith(("KNOWFLOW_ADMIN_", "OTEL_")):
+            del env[k]
     env.pop("DEEPSEEK_API_KEY",None)
     env.pop("KNOWFLOW_ES_API_KEY",None)
     key = root / "jwt.pem"
@@ -171,6 +174,9 @@ def scenario(root):
         check_feed(env,sql,start,ready,stop,address)
         check_hot(env,root,start,ready,stop,address)
         check_limits(env,start,ready,stop,address)
+        if os.getenv("KF_OBSERVE")=="1":
+            from observe_test import check_observe
+            check_observe(env,sql,start,ready,stop,address,until)
         if os.getenv("KF_TEST_SEARCH")=="1":
             check_search(a,env,sql)
             if os.getenv("KF_EVAL"):

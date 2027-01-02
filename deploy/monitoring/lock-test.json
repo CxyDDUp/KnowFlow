@@ -1,0 +1,9 @@
+{
+  "baseline_ms": 11.26,
+  "blocked_ms": 1394.52,
+  "recovered_ms": 4.91,
+  "route": "GET /api/v1/articles/:id",
+  "span": "mysql.article.read",
+  "profile": "article.Store.Read → database/sql",
+  "trace_to_worker": true
+}

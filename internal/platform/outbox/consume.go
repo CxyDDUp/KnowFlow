@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
+	"go.opentelemetry.io/otel/attribute"
 	"log/slog"
 	"strings"
 	"time"
@@ -38,6 +40,14 @@ func (c Consumer) Apply(ctx context.Context, raw []byte) error {
 	if err = tx.QueryRowContext(ctx, "SELECT payload FROM outbox WHERE id=? AND aggregateid=? AND version=? AND type=?", e.ID, e.Key, e.Version, e.Type).Scan(&data); err != nil {
 		return err
 	}
+	var canonical Event
+	if err = json.Unmarshal(data, &canonical); err != nil {
+		return err
+	}
+	ctx, span := observe.Start(observe.Parent(ctx, canonical.Trace), "worker."+c.Group)
+	defer span.End()
+	span.SetAttributes(attribute.String("event.id", canonical.ID))
+	started := time.Now()
 	res, err := tx.ExecContext(ctx, "INSERT INTO event_receipts VALUES(?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE processed_at=processed_at", c.Group, e.ID)
 	if err != nil {
 		return err
@@ -48,7 +58,9 @@ func (c Consumer) Apply(ctx context.Context, raw []byte) error {
 	if err = c.Handle(ctx, tx, data); err != nil {
 		return err
 	}
-	return tx.Commit()
+	err = tx.Commit()
+	slog.InfoContext(ctx, "worker.projection", "consumer", c.Group, "event_id", canonical.ID, "request_id", canonical.Trace, "duration_ms", time.Since(started).Milliseconds(), "committed", err == nil)
+	return err
 }
 
 func Retry(ctx context.Context, do func() error) error {

@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"net/netip"
 	"strconv"
 
@@ -62,6 +64,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 
 	var repo identity.UserRepository
 	var api *httpapi.API
+	var sqlDB *sql.DB
 	ready := func(ctx context.Context) error { return ctx.Err() }
 	switch cfg.Store {
 	case "memory":
@@ -75,6 +78,7 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 			return err
 		}
 		defer pool.SQL.Close()
+		sqlDB = pool.SQL
 		checkCtx, cancel := context.WithTimeout(stopCtx, 3*time.Second)
 		err = database.Verify(checkCtx, pool.SQL)
 		cancel()
@@ -156,6 +160,11 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 	default:
 		return errors.New("unsupported storage mode")
 	}
+	closeObserver, err := observe.Open(stopCtx, sqlDB, "api")
+	if err != nil {
+		return err
+	}
+	defer closeObserver()
 	users := identity.NewService(repo)
 	if demoUser != "" {
 		if _, err := users.Register(stopCtx, demoUser); err != nil {

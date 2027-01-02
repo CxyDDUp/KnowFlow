@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"crypto/rand"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
+	"go.opentelemetry.io/otel/trace"
 	"log/slog"
 	"net/http"
 	"time"
@@ -13,7 +15,12 @@ import (
 func withRequestID(c *gin.Context) {
 	// The public client does not choose the ID used in our logs.
 	id := rand.Text()
-	ctx := requestid.With(c.Request.Context(), id)
+	ctx, span := observe.Start(c.Request.Context(), logMethod(c.Request.Method)+" "+routePath(c))
+	defer span.End()
+	if sc := span.SpanContext(); sc.IsValid() {
+		id = sc.TraceID().String() + sc.SpanID().String()
+	}
+	ctx = requestid.With(ctx, id)
 	c.Request = c.Request.WithContext(ctx)
 	c.Header("X-Request-ID", id)
 	c.Next()
@@ -52,9 +59,11 @@ func accessLog(logger *slog.Logger) gin.HandlerFunc {
 				status = 0 // No response was committed. Never report a fictitious 200.
 			}
 
+			interrupted := !completed || ctx.Err() != nil || c.GetBool("streamInterrupted")
+			observe.HTTP(trace.SpanFromContext(ctx), path, method, status, elapsed, interrupted)
 			level := slog.LevelInfo
 			switch {
-			case !completed || status >= 500:
+			case interrupted || status >= 500:
 				level = slog.LevelError
 			case status >= 400:
 				level = slog.LevelWarn
@@ -66,7 +75,7 @@ func accessLog(logger *slog.Logger) gin.HandlerFunc {
 				"path", path,
 				"status", status,
 				"duration_ms", float64(elapsed)/float64(time.Millisecond),
-				"interrupted", !completed,
+				"interrupted", interrupted,
 			)
 		}()
 

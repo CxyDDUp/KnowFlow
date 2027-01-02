@@ -1,0 +1,17 @@
+groups:
+  - name: knowflow
+    rules:
+      - alert: SlowRead
+        expr: histogram_quantile(0.95, sum by (route, le) (rate(knowflow_http_seconds_bucket{route=~"/api/v1/(articles/:id|feed/.*|me/feed)"}[2m]))) > 0.3
+        for: 1m
+        annotations:
+          summary: '{{ $labels.route }} 读取 P95 超过 300 ms'
+      - alert: UnresolvedDeadLetters
+        expr: knowflow_dead_letters > 0
+        for: 1m
+      - alert: BacklogGrowing
+        expr: delta(knowflow_pending[5m]) > 100
+        for: 2m
+      - alert: ProcessUnavailable
+        expr: up{job="knowflow"} == 0
+        for: 1m

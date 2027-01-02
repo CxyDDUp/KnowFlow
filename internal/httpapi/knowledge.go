@@ -60,6 +60,7 @@ func (a *API) ask(c *gin.Context) {
 			return false
 		}
 		if err := a.Knowledge.Current(ctx, id, q.Version); err != nil {
+			c.Set("streamInterrupted", true)
 			c.SSEvent("interrupted", gin.H{"error": "content_unavailable"})
 			c.Writer.Flush()
 			return false

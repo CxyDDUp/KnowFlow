@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"log/slog"
 	"math/rand/v2"
 	"strings"
@@ -128,9 +129,15 @@ func (s Store) Cached(ctx context.Context, cur Cursor) (Page, error) {
 				if hot && !fromLocal && len(entry.Refs) > 0 {
 					c.local.SetWithTTL(localKey, entry, 2048, time.Second)
 				}
+				if fromLocal {
+					observe.Cache("memory")
+				} else {
+					observe.Cache("redis")
+				}
 				return p, nil
 			}
 		}
+		observe.Cache("mysql")
 		c.sources.Add(1)
 		p, err := s.List(work, cur)
 		if err != nil || !online {

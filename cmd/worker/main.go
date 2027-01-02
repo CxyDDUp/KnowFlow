@@ -8,6 +8,7 @@ import (
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/distribution"
 	"github.com/CxyDDUp/KnowFlow/internal/knowledge"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/outbox"
 	"github.com/CxyDDUp/KnowFlow/internal/search"
 	"log/slog"
@@ -20,6 +21,7 @@ import (
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if err := run(); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("worker stopped", "reason", "check database, schema and Kafka")
 		os.Exit(1)
@@ -45,6 +47,11 @@ func run() error {
 	if err = database.Verify(ctx, db.SQL); err != nil {
 		return err
 	}
+	closeObserver, err := observe.Open(ctx, db.SQL, *role)
+	if err != nil {
+		return err
+	}
+	defer closeObserver()
 	consumer := outbox.Consumer{DB: db.SQL, Group: "notifications", Handle: outbox.Notify}
 	if *role == "counts" || *group == "counts" {
 		cache, err := counter.Open(os.Getenv("KNOWFLOW_REDIS_URL"), os.Getenv("KNOWFLOW_COUNTER_ENCODING"))

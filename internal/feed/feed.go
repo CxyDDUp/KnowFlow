@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"time"
 
 	"github.com/CxyDDUp/KnowFlow/internal/distribution"
@@ -70,6 +71,8 @@ type Page struct {
 }
 
 func (s Store) List(ctx context.Context, c Cursor) (Page, error) {
+	ctx, span := observe.Start(ctx, "mysql.feed.rank")
+	defer span.End()
 	p := Page{Items: []Card{}, AsOf: c.AsOf}
 	query := "WITH options AS (SELECT CAST(? AS DATETIME(6)) AS moment), ranked AS (SELECT a.id,a.author_id,a.published_at,a.version,"
 	args := []any{c.AsOf}

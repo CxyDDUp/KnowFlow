@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
+	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
 	"time"
 )
 
@@ -20,6 +21,8 @@ type Detail struct {
 }
 
 func (s Store) Read(ctx context.Context, id, owner string, version int64) (Detail, error) {
+	ctx, span := observe.Start(ctx, "mysql.article.read")
+	defer span.End()
 	var d Detail
 	var raw []byte
 	var err error
