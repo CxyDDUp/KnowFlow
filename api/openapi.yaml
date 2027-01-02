@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KnowFlow HTTP API
-  version: 0.20.0
+  version: 0.21.0
   description: 默认使用 MySQL。显式启用 memory 时数据随进程退出清空。
 servers:
   - url: http://127.0.0.1:8080
@@ -805,6 +805,41 @@ paths:
         '200': {description: 返回当前版本、indexed、state 以及可用的 AI 摘要或失败原因}
         '404': {description: 文章不可见}
         '429': {$ref: '#/components/responses/Throttled'}
+  /api/v1/me/articles/{id}/ask:
+    post:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation_id, version, question]
+              properties:
+                operation_id: {type: string, maxLength: 80}
+                version: {type: integer}
+                question: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: 证据、回答片段和完成事件
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '404': {description: 文章不可用}
+        '409': {description: 版本变化或操作冲突}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: 索引准备中、额度耗尽或模型不可用}
+  /api/v1/me/answers/{id}:
+    get:
+      security: [{Bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 本人回答与引用}
+        '404': {description: 不可见}
+        '409': {description: 原文版本已变化}
 components:
   schemas:
     Preview:

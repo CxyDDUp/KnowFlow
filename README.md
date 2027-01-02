@@ -199,3 +199,9 @@ Redis 断线时登录、刷新和受保护操作返回 503，公开读取使用�
 GET /api/v1/articles/{id}/summary 返回当前版本、预索引状态及生成状态。摘要由 [DeepSeek Chat API](https://api-docs.deepseek.com/) 生成，默认 deepseek-flash，可设置 KNOWFLOW_DEEPSEEK_MODEL。只有同时注入 DEEPSEEK_API_KEY 与正整数 KNOWFLOW_AI_DAILY_TOKENS 才允许付费请求。每日 UTC 预算先预留输入字节数、输出上限与请求余量，成功时按实际用量调整。服务报错和不确定结果保留预留量。摘要输出至多 512 tokens，输入过长时标记不可用。测试会移除真实密钥。
 
 生成结果按文章 ID、版本、内容摘要、模型和提示词版本隔离。未启用模型或生成失败时仍可查阅文章，状态 unavailable 的 reason 字段标识原因。不要将摘要模型失败解释为文章无内容。真实模型质量与 HTTP 测试替身的结果分别记录。
+
+## M21 单篇问答
+
+登录后 POST /api/v1/me/articles/{id}/ask，JSON 包含 version、operation_id 和 question（至多 1000 字）。先按文章和当前版本过滤，分别检索 BM25 与余弦向量候选，融合排名后取至多五段，按字节偏移与 MySQL 原文核对。候选段和问题作为不可信输入交给模型。模型未配置、索引尚未就绪和预算耗尽分别返回 503 的 provider_unavailable、index_preparing 和 quota_exhausted。输出上限 1024 tokens。
+
+为避免输出未核对的引用，服务端先收齐模型 JSON 并校验引用编号，再通过 SSE 分段发送 sources、delta 和 done。客户端中止 fetch 可取消未完成请求，缺少 done 时应标记不完整。每段发送前复查文章公开状态和版本。GET /api/v1/me/answers/{id} 只允许本人读取。版本变更返回 409 并标明旧版本，撤回返回 404。引用编号和位置校验不能证明语义正确，引用准确率需要实际评测。

@@ -45,6 +45,10 @@ func (a *API) routes(r *gin.Engine) {
 	v := r.Group("/api/v1")
 	v.Use(func(c *gin.Context) {
 		budget := 4 * time.Second
+		if strings.HasSuffix(c.FullPath(), "/ask") {
+			budget = 35 * time.Second
+			_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(budget))
+		}
 		if strings.Contains(c.FullPath(), "/media/:id") {
 			budget = 3 * time.Minute
 			_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(budget))
@@ -70,6 +74,8 @@ func (a *API) routes(r *gin.Engine) {
 	v.GET("/users/:id", a.profile)
 	me := v.Group("/me", a.required)
 	a.articleRoutes(v, me)
+	me.POST("/articles/:id/ask", a.ask)
+	me.GET("/answers/:id", a.history)
 	a.mediaRoutes(v, me)
 	a.commentRoutes(v)
 	a.reactionRoutes(v, me)
@@ -95,6 +101,16 @@ func failed(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, knowledge.Changed):
+		reject(c, 409, "version_changed")
+	case errors.Is(err, knowledge.BadQuestion):
+		reject(c, 400, "invalid_question")
+	case errors.Is(err, knowledge.Quota):
+		reject(c, 503, "quota_exhausted")
+	case errors.Is(err, knowledge.NoProvider):
+		reject(c, 503, "provider_unavailable")
+	case errors.Is(err, knowledge.Preparing):
+		reject(c, 503, "index_preparing")
 	case errors.Is(err, search.Invalid):
 		reject(c, 400, "invalid_search")
 	case errors.Is(err, search.Unavailable):

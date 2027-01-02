@@ -114,6 +114,17 @@ def check_search(addr,env,sql):
     summary=call(addr,summary_path)[1]
     assert summary["indexed"] and summary["state"]=="unavailable" and "summary" not in summary
     assert sql("SELECT COUNT(*) FROM knowflow_test.model_usage")=="0"
+    ask="me/articles/"+new+"/ask"
+    q={"question":"文章讲了什么？","operation_id":"ask-1","version":1}
+    assert call(addr,ask,"POST",q)[0]==401
+    assert call(addr,ask,"POST",q,token)[0]==503
+    assert call(addr,ask,"POST",{**q,"version":2},token)[0]==409
+    subprocess.run(["go","test","-count=1","-run","TestRetrieval","./internal/knowledge"],
+                   env={**env,"KF_TEST_ARTICLE":new},check=True,timeout=60)
+    assert call(addr,"me/answers/900001",token=token)[0]==200
     assert call(addr,"me/articles/"+new+"/withdraw","POST",{"operation_id":"hide","revision":2},token)[0]==200
     assert call(addr,summary_path)[0]==404
+    assert call(addr,"me/answers/900001",token=token)[0]==404
+    assert call(addr,ask,"POST",q,token)[0]==404
+    print("PASS: hybrid retrieval, fake model, private history, operation retry, cancellation and withdrawn sources")
     print("PASS: version-bound chunk index, disabled provider and withdrawal without model calls")
