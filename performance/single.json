@@ -1,0 +1,122 @@
+[
+  {
+    "cache": "off",
+    "instances": 1,
+    "vus": 50,
+    "trial": 1,
+    "seconds": 300,
+    "metrics": {
+      "detail": {
+        "count": 1250,
+        "med": 11.76,
+        "p(95)": 28.3335,
+        "p(99)": 33.53295
+      },
+      "feed": {
+        "count": 1250,
+        "med": 6.317,
+        "p(95)": 19.29329999999998,
+        "p(99)": 27.411019999999997
+      },
+      "search": {
+        "count": 1250,
+        "med": 14.411999999999999,
+        "p(95)": 22.911099999999998,
+        "p(99)": 26.58057
+      },
+      "unexpected": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 3750
+      },
+      "rate_limited": {
+        "count": 0,
+        "rate": 0
+      },
+      "completed": {
+        "count": 3750,
+        "rate": 12.460666204168826
+      },
+      "http_reqs": {
+        "count": 3750,
+        "rate": 12.460666204168826
+      },
+      "driver_cpu_s": 3.3176
+    },
+    "deltas": {
+      "knowflow_feed_reads_total{source=\"memory\"}": 128.0,
+      "knowflow_feed_reads_total{source=\"mysql\"}": 75.0,
+      "knowflow_feed_reads_total{source=\"redis\"}": 0.0,
+      "process_cpu_seconds_total": 3.4313,
+      "process_resident_memory_bytes": 3719168.0,
+      "Com_delete": 0,
+      "Com_insert": 3115,
+      "Com_select": 6759,
+      "Com_update": 0,
+      "rss_end_bytes": 50970624.0
+    },
+    "unprojected_views": 1750,
+    "passed": true
+  },
+  {
+    "cache": "on",
+    "instances": 1,
+    "vus": 50,
+    "trial": 1,
+    "seconds": 300,
+    "metrics": {
+      "detail": {
+        "med": 10.008,
+        "p(95)": 25.419449999999998,
+        "p(99)": 42.65167999999999,
+        "count": 1250
+      },
+      "feed": {
+        "med": 6.118,
+        "p(95)": 18.1704,
+        "p(99)": 25.149879999999992,
+        "count": 1250
+      },
+      "search": {
+        "med": 10.5775,
+        "p(95)": 23.00855,
+        "p(99)": 27.72742,
+        "count": 1250
+      },
+      "unexpected": {
+        "fails": 3750,
+        "rate": 0,
+        "passes": 0
+      },
+      "rate_limited": {
+        "count": 0,
+        "rate": 0
+      },
+      "completed": {
+        "count": 3750,
+        "rate": 12.46326328514072
+      },
+      "http_reqs": {
+        "count": 3750,
+        "rate": 12.46326328514072
+      },
+      "driver_cpu_s": 3.3296
+    },
+    "deltas": {
+      "knowflow_detail_reads_total{result=\"hit\"}": 1248.0,
+      "knowflow_detail_reads_total{result=\"miss\"}": 2.0,
+      "knowflow_feed_reads_total{source=\"memory\"}": 122.0,
+      "knowflow_feed_reads_total{source=\"mysql\"}": 75.0,
+      "knowflow_feed_reads_total{source=\"redis\"}": 1.0,
+      "process_cpu_seconds_total": 3.2836,
+      "process_resident_memory_bytes": -311296.0,
+      "Com_delete": 0,
+      "Com_insert": 3034,
+      "Com_select": 6756,
+      "Com_update": 0,
+      "rss_end_bytes": 49364992.0
+    },
+    "unprojected_views": 3500,
+    "passed": true
+  }
+]

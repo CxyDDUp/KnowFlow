@@ -140,6 +140,11 @@ def scenario(root):
         migrate()
         migrate()
         assert sql("SELECT count(*) FROM knowflow_test.schema_migrations WHERE dirty=1") == "0"
+        if os.getenv("KF_LOAD"):
+            from load_test import run_load
+            assert os.getenv("KF_TEST_SEARCH")=="1"
+            run_load(root,env,sql,start,stop,ready,address)
+            return
         api = start(["bin/api"], env)
         ready(a)
         status, user = register(a, " alice ")
@@ -186,6 +191,9 @@ def scenario(root):
             if os.getenv("KF_BROWSER")=="1":
                 from browser_test import check_browser
                 check_browser(root,env,sql,start,address,ready,until)
+            if os.getenv("KF_COMPARE")=="1":
+                from compare import compare
+                compare(a,b,env,start,stop,sql,until)
             es.terminate()
             es.wait(timeout=40)
         assert call(a,"search?q=missing")[0]==503

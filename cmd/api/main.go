@@ -38,6 +38,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+var release = "development"
+
 func main() {
 	demoUser := flag.String("demo-user", "", "register a temporary user")
 	flag.Parse()
@@ -46,6 +48,7 @@ func main() {
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
+	logger.Info("api.build", "release", release)
 
 	cfg, err := config.Load(os.LookupEnv)
 	if err != nil {
@@ -149,12 +152,20 @@ func run(cfg config.Config, demoUser string, logger *slog.Logger) error {
 				return errors.New("invalid KNOWFLOW_LOGIN_PER_MINUTE")
 			}
 		}
+		var details *article.DetailCache
+		if os.Getenv("KNOWFLOW_DETAIL_CACHE") != "off" {
+			details, err = article.NewDetailCache()
+			if err != nil {
+				return err
+			}
+			defer details.Close()
+		}
 		api = &httpapi.API{Knowledge: knowledge.Open(pool.SQL), Search: search.Open(pool.SQL, cache.R), Limits: &limit.Limiter{Redis: cache.R}, LoginQuota: loginQuota, Feeds: feed.Store{DB: pool.SQL, Config: distributionConfig, Cache: feedCache},
 			Counters:  counter.Store{DB: pool.SQL, Cache: cache, IDs: ids},
 			Social:    social.Store{DB: pool.SQL, IDs: ids},
 			Reactions: reactions,
 			Comments:  comment.Store{DB: pool.SQL, IDs: ids},
-			Media:     media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
+			Media:     media.Store{DB: pool.SQL, IDs: ids, Objects: objects}, Articles: article.Store{DB: pool.SQL, IDs: ids, Cache: details}, Accounts: account.Accounts{DB: pool.SQL}, Sessions: sessions, SecureCookie: secure}
 		repo = mysqlrepo.Users{DB: pool.ORM}
 		ready = func(ctx context.Context) error { return database.Ready(ctx, pool.SQL) }
 	default:

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"github.com/CxyDDUp/KnowFlow/internal/counter"
 	"github.com/CxyDDUp/KnowFlow/internal/platform/observe"
+	"github.com/dgraph-io/ristretto/v2"
+	"strconv"
 	"time"
 )
 
@@ -27,6 +29,17 @@ func (s Store) Read(ctx context.Context, id, owner string, version int64) (Detai
 	var raw []byte
 	var err error
 	switch {
+	case owner == "" && s.Cache != nil:
+		if err = s.DB.QueryRowContext(ctx, "SELECT version FROM articles WHERE id=? AND state='published'", id).Scan(&d.Version); err != nil {
+			return Detail{}, err
+		}
+		key := id + ":" + strconv.FormatInt(d.Version, 10)
+		if hit, ok := s.Cache.Get(key); ok {
+			observe.Detail("hit")
+			return hit, nil
+		}
+		observe.Detail("miss")
+		fallthrough
 	case owner == "":
 		err = s.DB.QueryRowContext(ctx, `SELECT a.author_id,a.state,v.version,v.content,v.published_at
  FROM articles a JOIN article_versions v ON v.article_id=a.id AND v.version=a.version
@@ -47,6 +60,9 @@ func (s Store) Read(ctx context.Context, id, owner string, version int64) (Detai
 		return Detail{}, err
 	}
 	d.HTML, err = Render(d.Content.Markdown)
+	if err == nil && owner == "" && s.Cache != nil {
+		s.Cache.SetWithTTL(id+":"+strconv.FormatInt(d.Version, 10), d, int64(len(raw)+len(d.HTML)+512), 5*time.Minute)
+	}
 	return d, err
 }
 
@@ -85,4 +101,12 @@ func (s Store) List(ctx context.Context, uid, article, before string) ([]Summary
 		list = append(list, i)
 	}
 	return list, rows.Err()
+}
+
+// DetailCache only contains immutable published snapshots. Counts, viewer
+// state and authorization are checked on every request outside this cache.
+type DetailCache = ristretto.Cache[string, Detail]
+
+func NewDetailCache() (*DetailCache, error) {
+	return ristretto.NewCache(&ristretto.Config[string, Detail]{NumCounters: 100000, MaxCost: 32 << 20, BufferItems: 64})
 }

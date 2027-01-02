@@ -19,8 +19,9 @@ type IDs interface {
 	Next(context.Context) (string, error)
 }
 type Store struct {
-	DB  *sql.DB
-	IDs IDs
+	Cache *DetailCache
+	DB    *sql.DB
+	IDs   IDs
 }
 
 type Result struct {

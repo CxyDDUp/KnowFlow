@@ -27,6 +27,10 @@ import (
 )
 
 var latency = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "knowflow_http_seconds", Help: "Server duration by route template.", Buckets: []float64{.001, .005, .01, .025, .05, .1, .2, .3, .5, .8, 1, 2, 5, 10, 30}}, []string{"route", "method", "status", "interrupted"})
+var details = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "knowflow_detail_reads_total", Help: "Version-authorized public document reads."}, []string{"result"})
+
+func Detail(result string) { details.WithLabelValues(result).Inc() }
+
 var cache = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "knowflow_feed_reads_total", Help: "Resolved Feed lookups after coalescing."}, []string{"source"})
 
 func Cache(source string) { cache.WithLabelValues(source).Inc() }
@@ -58,7 +62,7 @@ func Parent(ctx context.Context, id string) context.Context {
 
 func admin(db *sql.DB, token, role string) http.Handler {
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(latency, cache, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	reg.MustRegister(latency, details, cache, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	if db != nil {
 		reg.MustRegister(collectors.NewDBStatsCollector(db, "mysql"), business{db, role})
 	}

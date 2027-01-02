@@ -1,0 +1,180 @@
+[
+  {
+    "cache": "off",
+    "instances": 1,
+    "vus": 50,
+    "trial": 1,
+    "seconds": 10,
+    "metrics": {
+      "detail": {
+        "med": 11.256,
+        "p(95)": 41.1698,
+        "p(99)": 42.58432,
+        "count": 117
+      },
+      "feed": {
+        "med": 5.772,
+        "p(95)": 23.311999999999998,
+        "p(99)": 25.16648,
+        "count": 117
+      },
+      "search": {
+        "med": 15.123999999999999,
+        "p(95)": 25.836999999999996,
+        "p(99)": 27.7659,
+        "count": 116
+      },
+      "unexpected": {
+        "fails": 350,
+        "rate": 0,
+        "passes": 0
+      },
+      "rate_limited": {
+        "count": 0,
+        "rate": 0
+      },
+      "completed": {
+        "count": 350,
+        "rate": 33.00387606950239
+      },
+      "http_reqs": {
+        "rate": 33.00387606950239,
+        "count": 350
+      }
+    },
+    "deltas": {
+      "knowflow_feed_reads_total{source=\"memory\"}": 17.0,
+      "knowflow_feed_reads_total{source=\"mysql\"}": 2.0,
+      "knowflow_feed_reads_total{source=\"redis\"}": 5.0,
+      "process_cpu_seconds_total": 0.2782,
+      "process_resident_memory_bytes": 65536.0,
+      "Com_delete": 0,
+      "Com_insert": 299,
+      "Com_select": 643,
+      "Com_update": 0,
+      "rss_end_bytes": 47775744.0
+    },
+    "unprojected_views": 167,
+    "passed": true
+  },
+  {
+    "cache": "on",
+    "instances": 1,
+    "vus": 50,
+    "trial": 1,
+    "seconds": 10,
+    "metrics": {
+      "detail": {
+        "p(95)": 36.868,
+        "p(99)": 38.2828,
+        "count": 117,
+        "med": 9.684
+      },
+      "feed": {
+        "count": 117,
+        "med": 4.658,
+        "p(95)": 21.7984,
+        "p(99)": 25.23536
+      },
+      "search": {
+        "med": 11.125499999999999,
+        "p(95)": 33.0895,
+        "p(99)": 36.403549999999996,
+        "count": 116
+      },
+      "unexpected": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 350
+      },
+      "rate_limited": {
+        "count": 0,
+        "rate": 0
+      },
+      "completed": {
+        "count": 350,
+        "rate": 33.03278532257081
+      },
+      "http_reqs": {
+        "count": 350,
+        "rate": 33.03278532257081
+      }
+    },
+    "deltas": {
+      "knowflow_detail_reads_total{result=\"hit\"}": 117.0,
+      "knowflow_detail_reads_total{result=\"miss\"}": 0.0,
+      "knowflow_feed_reads_total{source=\"memory\"}": 17.0,
+      "knowflow_feed_reads_total{source=\"mysql\"}": 2.0,
+      "knowflow_feed_reads_total{source=\"redis\"}": 5.0,
+      "process_cpu_seconds_total": 0.2377,
+      "process_resident_memory_bytes": 835584.0,
+      "Com_delete": 0,
+      "Com_insert": 282,
+      "Com_select": 643,
+      "Com_update": 0,
+      "rss_end_bytes": 48201728.0
+    },
+    "unprojected_views": 334,
+    "passed": true
+  },
+  {
+    "cache": "on",
+    "instances": 2,
+    "vus": 50,
+    "trial": 1,
+    "seconds": 10,
+    "metrics": {
+      "detail": {
+        "p(99)": 38.34324,
+        "count": 117,
+        "med": 4.251,
+        "p(95)": 37.815
+      },
+      "feed": {
+        "med": 2.023,
+        "p(95)": 25.4448,
+        "p(99)": 28.243319999999997,
+        "count": 117
+      },
+      "search": {
+        "p(99)": 31.12175,
+        "count": 116,
+        "med": 8.208,
+        "p(95)": 28.64125
+      },
+      "unexpected": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 350
+      },
+      "rate_limited": {
+        "count": 0,
+        "rate": 0
+      },
+      "completed": {
+        "count": 350,
+        "rate": 33.07624584987618
+      },
+      "http_reqs": {
+        "count": 350,
+        "rate": 33.07624584987618
+      }
+    },
+    "deltas": {
+      "knowflow_detail_reads_total{result=\"hit\"}": 117.0,
+      "knowflow_detail_reads_total{result=\"miss\"}": 0.0,
+      "knowflow_feed_reads_total{source=\"memory\"}": 32.0,
+      "knowflow_feed_reads_total{source=\"mysql\"}": 2.0,
+      "knowflow_feed_reads_total{source=\"redis\"}": 12.0,
+      "process_cpu_seconds_total": 0.2593,
+      "process_resident_memory_bytes": 491520.0,
+      "Com_delete": 0,
+      "Com_insert": 300,
+      "Com_select": 670,
+      "Com_update": 0,
+      "rss_end_bytes": 85966848.0
+    },
+    "unprojected_views": 501,
+    "passed": true
+  }
+]
